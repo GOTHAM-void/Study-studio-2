@@ -1,0 +1,2159 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Study Studio — Personal Exam Workspace</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['IBM Plex Sans', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+          },
+          colors: {
+            accent: '#2FB5A7',
+            accentLight: '#0F766E',
+            positive: '#4CC38A',
+            warning: '#E5A93B',
+            danger: '#E5484D',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --bg-sidebar: #F2EFE9;
+      --bg-canvas: #F7F5F0;
+      --bg-card: #FDFCF9;
+      --bg-raised: #ECE8E0;
+      --bg-hover: rgba(28, 25, 23, 0.045);
+      --border-hairline: rgba(28, 25, 23, 0.09);
+      --border-strong: rgba(28, 25, 23, 0.16);
+      --text-primary: #1C1917;
+      --text-secondary: #57534E;
+      --text-muted: #78716C;
+      --accent: #0F766E;
+      --accent-fg: #FFFFFF;
+      --accent-soft: rgba(15, 118, 110, 0.10);
+      --positive: #15803D;
+      --positive-soft: rgba(21, 128, 61, 0.10);
+      --warning: #B45309;
+      --warning-soft: rgba(180, 83, 9, 0.10);
+      --danger: #DC2626;
+      --danger-soft: rgba(220, 38, 38, 0.10);
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+      --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.08);
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html.dark {
+      --bg-sidebar: #0F0F10;
+      --bg-canvas: #141415;
+      --bg-card: #19191B;
+      --bg-raised: #222225;
+      --bg-hover: rgba(237, 237, 237, 0.05);
+      --border-hairline: rgba(237, 237, 237, 0.08);
+      --border-strong: rgba(237, 237, 237, 0.15);
+      --text-primary: #EDEDED;
+      --text-secondary: #A1A1A6;
+      --text-muted: #78787F;
+      --accent: #2FB5A7;
+      --accent-fg: #0B1211;
+      --accent-soft: rgba(47, 181, 167, 0.13);
+      --positive: #4CC38A;
+      --positive-soft: rgba(76, 195, 138, 0.12);
+      --warning: #E5A93B;
+      --warning-soft: rgba(229, 169, 59, 0.12);
+      --danger: #E5484D;
+      --danger-soft: rgba(229, 72, 77, 0.12);
+      --shadow-sm: none;
+      --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    html, body {
+      height: 100%;
+      overflow-x: hidden;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+    .surface-sidebar { background: var(--bg-sidebar); }
+    .surface-canvas { background: var(--bg-canvas); }
+    .surface-card { background: var(--bg-card); box-shadow: var(--shadow-sm); }
+    .surface-raised { background: var(--bg-raised); }
+    .border-hair { border-color: var(--border-hairline); }
+    .border-strong { border-color: var(--border-strong); }
+    .text-pri { color: var(--text-primary); }
+    .text-sec { color: var(--text-secondary); }
+    .text-mut { color: var(--text-muted); }
+    .text-acc { color: var(--accent); }
+    .bg-acc { background: var(--accent); color: var(--accent-fg); }
+    .bg-acc-soft { background: var(--accent-soft); color: var(--accent); }
+    .bg-pos-soft { background: var(--positive-soft); color: var(--positive); }
+    .bg-warn-soft { background: var(--warning-soft); color: var(--warning); }
+    .bg-dan-soft { background: var(--danger-soft); color: var(--danger); }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-fg);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      transition: opacity 150ms var(--ease), transform 120ms var(--ease);
+    }
+    .btn-primary:hover { opacity: 0.92; }
+    .btn-primary:active { transform: scale(0.98); }
+
+    .btn-secondary {
+      background: var(--bg-raised);
+      color: var(--text-primary);
+      border: 1px solid var(--border-hairline);
+      transition: background 150ms var(--ease), border-color 150ms var(--ease), transform 120ms var(--ease);
+    }
+    .btn-secondary:hover { border-color: var(--border-strong); }
+    .btn-secondary:active { transform: scale(0.98); }
+
+    .btn-ghost {
+      color: var(--text-secondary);
+      transition: background 140ms var(--ease), color 140ms var(--ease);
+    }
+    .btn-ghost:hover { background: var(--bg-hover); color: var(--text-primary); }
+
+    .nav-row {
+      height: 34px;
+      border-radius: 8px;
+      color: var(--text-secondary);
+      transition: background 140ms var(--ease), color 140ms var(--ease);
+    }
+    .nav-row:hover { background: var(--bg-hover); color: var(--text-primary); }
+    .nav-row.active {
+      background: var(--bg-raised);
+      color: var(--text-primary);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .card-interactive {
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      box-shadow: var(--shadow-sm);
+      transition: border-color 150ms var(--ease), background 150ms var(--ease);
+    }
+    .card-interactive:hover {
+      border-color: var(--border-strong);
+    }
+
+    .study-tab-btn {
+      position: relative;
+      color: var(--text-secondary);
+      transition: color 140ms var(--ease);
+    }
+    .study-tab-btn:hover { color: var(--text-primary); }
+    .study-tab-btn.active { color: var(--text-primary); font-weight: 500; }
+    .study-tab-btn.active::after {
+      content: '';
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      bottom: -1px;
+      height: 2px;
+      background: var(--accent);
+      border-radius: 2px 2px 0 0;
+    }
+
+    .keycap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 5px;
+      border-radius: 5px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      background: var(--bg-raised);
+      border: 1px solid var(--border-hairline);
+      color: var(--text-muted);
+    }
+
+    .scrollbar-thin::-webkit-scrollbar { width: 5px; height: 5px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 9999px; }
+    .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+
+    @keyframes pulse-mic {
+      0% { box-shadow: 0 0 0 0 rgba(229, 72, 77, 0.45); }
+      70% { box-shadow: 0 0 0 8px rgba(229, 72, 77, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(229, 72, 77, 0); }
+    }
+    .mic-listening { animation: pulse-mic 1.4s infinite; color: var(--danger) !important; background: var(--danger-soft) !important; }
+
+    @keyframes fade-up {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .fade-up { animation: fade-up 240ms var(--ease) both; }
+
+    .dropzone-active {
+      border-color: var(--accent) !important;
+      background: var(--accent-soft) !important;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; color: #000 !important; }
+    }
+  </style>
+</head>
+<body class="selection:bg-accent/20">
+  <div id="app" class="flex h-screen w-full overflow-hidden">
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="sidebar-backdrop" class="fixed inset-0 z-40 bg-black/50 hidden md:hidden" onclick="toggleSidebar(false)"></div>
+
+    <!-- LEFT SIDEBAR (260px structured navigation rail) -->
+    <aside id="sidebar" class="no-print fixed inset-y-0 left-0 z-50 w-[260px] shrink-0 surface-sidebar border-r border-hair flex flex-col transition-transform duration-200 -translate-x-full md:translate-x-0 md:static">
+      <!-- Brand Header -->
+      <div class="h-[52px] px-4 border-b border-hair flex items-center justify-between gap-2 shrink-0">
+        <button onclick="goHome()" class="flex items-center gap-2.5 text-left group min-w-0">
+          <svg class="w-5 h-5 text-acc shrink-0" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12.5 5.2 C14.5 4.9 17.5 5.1 19.5 5.2" />
+            <path d="M13.5 5.3 L13.2 12.2 L6.4 24.4 C5.7 25.7 6.6 27.2 8.1 27.2 L23.9 27.2 C25.4 27.2 26.3 25.7 25.6 24.4 L18.8 12.2 L18.5 5.3" />
+            <path d="M9.4 20.5 Q13 19.3 16 20.6 T22.6 20.4" stroke-width="1.5" />
+            <circle cx="14" cy="23.5" r="0.9" fill="currentColor" stroke="none" />
+            <circle cx="18.2" cy="22.8" r="1.1" fill="currentColor" stroke="none" />
+          </svg>
+          <span class="text-[15px] font-medium tracking-[-0.01em] text-pri truncate">Study Studio</span>
+        </button>
+        <button onclick="toggleSidebar(false)" class="md:hidden p-1.5 rounded-lg btn-ghost" aria-label="Close sidebar">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Primary Action -->
+      <div class="px-3 pt-3 pb-2">
+        <button onclick="openPasteNotesModal()" class="w-full h-9 px-3 rounded-lg btn-secondary text-[13px] font-medium flex items-center justify-between">
+          <span class="flex items-center gap-2">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+            Add study notes
+          </span>
+          <span class="text-[11px] font-mono opacity-75">N</span>
+        </button>
+      </div>
+
+      <!-- Primary Workspace Navigation -->
+      <nav class="px-3 py-1 space-y-0.5" aria-label="Workspace navigation">
+        <button onclick="setMainView('home')" data-snav="home" class="snav-btn nav-row w-full px-2.5 text-[13px] font-medium flex items-center gap-2.5">
+          <svg class="w-4 h-4 shrink-0 text-mut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+          <span>Home</span>
+        </button>
+        <button onclick="setMainView('study')" data-snav="study" class="snav-btn nav-row w-full px-2.5 text-[13px] font-medium flex items-center gap-2.5">
+          <svg class="w-4 h-4 shrink-0 text-mut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          <span>Study workspace</span>
+        </button>
+        <button onclick="openReviewSession()" data-snav="review" class="snav-btn nav-row w-full px-2.5 text-[13px] font-medium flex items-center justify-between gap-2">
+          <span class="flex items-center gap-2.5">
+            <svg class="w-4 h-4 shrink-0 text-mut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="14" x="3" y="5" rx="2"/><path d="M7 9h10M7 13h6"/></svg>
+            <span>Flashcards</span>
+          </span>
+          <span id="sidebar-due-badge" class="font-mono text-[11px] tabular text-mut px-1.5 py-0.5 rounded surface-raised">0</span>
+        </button>
+        <button onclick="setMainView('planner')" data-snav="planner" class="snav-btn nav-row w-full px-2.5 text-[13px] font-medium flex items-center gap-2.5">
+          <svg class="w-4 h-4 shrink-0 text-mut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+          <span>Study planner</span>
+        </button>
+        <button onclick="setMainView('progress')" data-snav="progress" class="snav-btn nav-row w-full px-2.5 text-[13px] font-medium flex items-center gap-2.5">
+          <svg class="w-4 h-4 shrink-0 text-mut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+          <span>Progress</span>
+        </button>
+      </nav>
+
+      <!-- Scrollable Library -->
+      <div class="flex-1 overflow-y-auto scrollbar-thin px-3 pt-4 pb-3 space-y-5">
+        <div>
+          <div class="px-2.5 mb-1.5 flex items-center justify-between text-[12px] font-medium text-mut">
+            <span>Chapters</span>
+            <span id="chapter-count-label" class="font-mono tabular text-[11px]">0</span>
+          </div>
+          <div id="sidebar-chapters" class="space-y-0.5"></div>
+        </div>
+
+        <div>
+          <div class="px-2.5 mb-1.5 text-[12px] font-medium text-mut">Recent quizzes</div>
+          <div id="sidebar-attempts" class="space-y-0.5"></div>
+        </div>
+      </div>
+
+      <!-- Bottom Exam Countdown & Controls -->
+      <div class="p-3 border-t border-hair space-y-2.5 shrink-0">
+        <button onclick="openOnboarding()" class="w-full p-2.5 rounded-lg surface-card border border-hair hover:border-strong text-left transition">
+          <div class="flex items-center justify-between gap-2 text-[12px]">
+            <span id="sidebar-exam-name" class="font-medium text-pri truncate">Set target exam</span>
+            <span id="sidebar-days-left" class="font-mono text-[11px] tabular text-acc shrink-0">--</span>
+          </div>
+          <div class="mt-2 w-full h-1 rounded-full surface-raised overflow-hidden">
+            <div id="sidebar-goal-bar" class="h-full bg-acc rounded-full transition-all" style="width: 0%"></div>
+          </div>
+          <div class="mt-1.5 flex items-center justify-between text-[11px] text-mut">
+            <span id="sidebar-daily-goal">Goal: Regular</span>
+            <span>Edit profile</span>
+          </div>
+        </button>
+
+        <div class="flex items-center justify-between px-1">
+          <button onclick="toggleSound()" id="sound-toggle-btn" class="h-8 px-2 rounded-lg btn-ghost text-[12px] flex items-center gap-1.5" title="Toggle sound effects">
+            <span id="sound-icon"></span>
+            <span id="sound-label">Sound on</span>
+          </button>
+          <button onclick="openOnboarding()" class="h-8 px-2 rounded-lg btn-ghost text-[12px] flex items-center gap-1.5" title="Exam setup & reset">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span>Setup</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN WORKSPACE -->
+    <div class="flex-1 flex flex-col min-w-0 h-full relative surface-canvas">
+      <!-- PURPOSEFUL TOP HEADER (52px, breadcrumb context + unified metrics bar) -->
+      <header class="no-print h-[52px] shrink-0 px-4 sm:px-6 border-b border-hair surface-canvas flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button onclick="toggleSidebar()" class="w-8 h-8 rounded-lg btn-ghost flex items-center justify-center shrink-0" aria-label="Toggle sidebar">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg>
+          </button>
+          <div id="header-breadcrumb" class="flex items-center gap-2 min-w-0 text-[13px]">
+            <span class="font-medium text-pri truncate">Home</span>
+          </div>
+        </div>
+
+        <!-- Unified Compact Metrics Strip & Theme Toggle -->
+        <div class="flex items-center gap-2 shrink-0">
+          <div class="flex items-center divide-x divide-[var(--border-hairline)] rounded-lg border border-hair surface-card h-8 px-1 text-[12px] font-mono tabular">
+            <div class="flex items-center gap-1.5 px-2 text-sec" title="Daily streak">
+              <svg class="w-3.5 h-3.5 text-mut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+              <span id="hdr-streak" class="text-pri font-medium">0</span><span class="text-mut">d</span>
+            </div>
+            <div class="hidden sm:flex items-center gap-1.5 px-2 text-sec" title="Total XP">
+              <svg class="w-3.5 h-3.5 text-acc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              <span id="hdr-xp" class="text-pri font-medium">0</span><span class="text-mut">XP</span>
+            </div>
+            <div class="flex items-center gap-1.5 px-2 text-sec" title="Quiz hearts remaining">
+              <svg class="w-3.5 h-3.5 text-mut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+              <span id="hdr-hearts" class="text-pri font-medium">5</span>
+            </div>
+          </div>
+
+          <button onclick="toggleTheme()" id="theme-btn" class="w-8 h-8 rounded-lg btn-secondary flex items-center justify-center" title="Switch light or dark theme" aria-label="Toggle theme"></button>
+        </div>
+      </header>
+
+      <!-- CENTER STAGE -->
+      <main id="center-stage" class="flex-1 min-h-0 flex flex-col relative overflow-hidden pb-14 md:pb-0">
+        <!-- View 1: HOME -->
+        <section id="view-home" class="flex-1 overflow-y-auto scrollbar-thin px-4 sm:px-8 py-8 sm:py-10">
+          <div class="w-full max-w-4xl mx-auto space-y-8 fade-up">
+            <!-- Page Heading -->
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+              <div class="space-y-1.5">
+                <h1 class="text-2xl sm:text-[28px] font-medium tracking-[-0.02em] text-pri leading-tight">Personal exam workspace</h1>
+                <p class="text-[14px] text-sec max-w-xl">Upload chapter notes to generate page-cited study sheets, 5-level quizzes, spaced-repetition cards, and an exam schedule.</p>
+              </div>
+              <button onclick="openPasteNotesModal()" class="h-9 px-4 rounded-lg btn-primary text-[13px] font-medium inline-flex items-center gap-2 self-start sm:self-auto shrink-0">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+                Import notes
+              </button>
+            </div>
+
+            <!-- 4 Structured Action Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <button onclick="openPasteNotesModal()" class="card-interactive rounded-xl p-4 text-left space-y-2.5">
+                <div class="w-8 h-8 rounded-lg surface-raised border border-hair flex items-center justify-center text-sec">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/></svg>
+                </div>
+                <div>
+                  <div class="text-[14px] font-medium text-pri">Paste or upload notes</div>
+                  <p class="text-[12px] text-mut mt-0.5 leading-relaxed">PDF, PPTX, text, or raw notes</p>
+                </div>
+              </button>
+
+              <button onclick="openOnboarding()" class="card-interactive rounded-xl p-4 text-left space-y-2.5">
+                <div class="w-8 h-8 rounded-lg surface-raised border border-hair flex items-center justify-center text-sec">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+                </div>
+                <div>
+                  <div class="text-[14px] font-medium text-pri">Exam profile</div>
+                  <p class="text-[12px] text-mut mt-0.5 leading-relaxed">Set target exam, date, and pace</p>
+                </div>
+              </button>
+
+              <button onclick="quickAction('3d')" class="card-interactive rounded-xl p-4 text-left space-y-2.5">
+                <div class="w-8 h-8 rounded-lg surface-raised border border-hair flex items-center justify-center text-sec">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" x2="12" y1="22.08" y2="12"/></svg>
+                </div>
+                <div>
+                  <div class="text-[14px] font-medium text-pri">3D visual lab</div>
+                  <p class="text-[12px] text-mut mt-0.5 leading-relaxed">VSEPR shapes, vectors, conics</p>
+                </div>
+              </button>
+
+              <button onclick="setMainView('planner')" class="card-interactive rounded-xl p-4 text-left space-y-2.5">
+                <div class="w-8 h-8 rounded-lg surface-raised border border-hair flex items-center justify-center text-sec">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+                </div>
+                <div>
+                  <div class="text-[14px] font-medium text-pri">Study planner</div>
+                  <p class="text-[12px] text-mut mt-0.5 leading-relaxed">Daily tasks tied to your exam date</p>
+                </div>
+              </button>
+            </div>
+
+            <!-- Dynamic Chapters / Dropzone Area -->
+            <div id="home-chapter-cards" class="w-full"></div>
+          </div>
+        </section>
+
+        <!-- View 2: ACTIVE STUDY SPLIT VIEW (55% Left / 45% Right Desktop, Drawer Mobile) -->
+        <section id="view-study" class="hidden flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
+          <div class="flex-1 md:w-[56%] md:flex-none min-w-0 flex flex-col border-r border-hair overflow-hidden">
+            <!-- Clean Underline Tab Bar -->
+            <div class="no-print h-11 px-4 border-b border-hair surface-canvas flex items-center justify-between gap-2 overflow-x-auto scrollbar-thin shrink-0">
+              <div class="flex items-center gap-1 h-full shrink-0">
+                <button onclick="setStudyTab('notes')" data-tab="notes" class="study-tab-btn h-full px-3 text-[13px] flex items-center gap-1.5">Study sheet</button>
+                <button onclick="setStudyTab('quiz')" data-tab="quiz" class="study-tab-btn h-full px-3 text-[13px] flex items-center gap-1.5">Quiz arena</button>
+                <button onclick="setStudyTab('3d')" data-tab="3d" class="study-tab-btn h-full px-3 text-[13px] flex items-center gap-1.5">3D lab</button>
+                <button onclick="setStudyTab('cards')" data-tab="cards" class="study-tab-btn h-full px-3 text-[13px] flex items-center gap-1.5">Flashcards</button>
+                <button onclick="setStudyTab('tutorAnswers')" data-tab="tutorAnswers" class="study-tab-btn h-full px-3 text-[13px] flex items-center gap-1.5">Tutor answers</button>
+              </div>
+              <button onclick="toggleMobileTutorSheet(true)" class="md:hidden shrink-0 h-7 px-2.5 rounded-md btn-secondary text-[12px] font-medium">
+                Tutor
+              </button>
+            </div>
+            <div id="study-tab-body" class="flex-1 min-h-0 overflow-y-auto scrollbar-thin p-4 sm:p-6"></div>
+          </div>
+
+          <!-- RIGHT 44% STAGE: Synced AI Tutor -->
+          <div id="tutor-pane" class="no-print hidden md:flex md:w-[44%] flex-col min-w-0 surface-sidebar overflow-hidden fixed inset-x-0 top-[52px] bottom-14 z-40 md:static md:inset-auto border-t md:border-t-0 border-hair">
+            <div class="h-11 px-4 border-b border-hair flex items-center justify-between gap-2 shrink-0">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-1.5 h-1.5 rounded-full bg-acc shrink-0"></span>
+                <span class="text-[13px] font-medium text-pri shrink-0">AI Tutor</span>
+                <span class="text-mut">/</span>
+                <span id="tutor-sync-label" class="text-[12px] text-mut truncate">No chapter selected</span>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button onclick="toggleSocraticMode()" id="socratic-btn" class="h-7 px-2.5 rounded-md text-[11px] font-medium bg-acc-soft" title="Give hints first during quizzes">Socratic: On</button>
+                <button onclick="toggleMobileTutorSheet(false)" class="md:hidden w-7 h-7 rounded-md btn-ghost flex items-center justify-center" aria-label="Close tutor">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </button>
+              </div>
+            </div>
+            <div id="tutor-messages" class="flex-1 overflow-y-auto scrollbar-thin p-4 space-y-3"></div>
+          </div>
+        </section>
+
+        <!-- View 3: PROGRESS & WEAKNESS DIAGNOSTIC -->
+        <section id="view-progress" class="hidden flex-1 overflow-y-auto scrollbar-thin px-4 sm:px-8 py-6 sm:py-8"></section>
+
+        <!-- View 4: ADAPTIVE STUDY PLANNER -->
+        <section id="view-planner" class="hidden flex-1 overflow-y-auto scrollbar-thin px-4 sm:px-8 py-6 sm:py-8"></section>
+
+        <!-- SHARED BOTTOM COMMAND / PROMPT DOCK -->
+        <div id="prompt-bar-wrap" class="no-print shrink-0 px-4 sm:px-6 py-3 border-t border-hair surface-canvas">
+          <div class="max-w-3xl mx-auto relative">
+            <!-- Attachment Menu Popover -->
+            <div id="attach-menu" class="hidden absolute bottom-14 left-0 w-64 p-1.5 rounded-xl surface-card border border-strong z-50 space-y-0.5" style="box-shadow: var(--shadow-float);">
+              <button onclick="triggerFileInput('.pdf')" class="w-full h-9 px-2.5 rounded-lg btn-ghost text-[13px] flex items-center justify-between text-left">
+                <span class="flex items-center gap-2.5 text-pri">
+                  <svg class="w-4 h-4 text-mut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
+                  Upload PDF notes
+                </span>
+                <span class="font-mono text-[10px] text-mut">PDF</span>
+              </button>
+              <button onclick="triggerFileInput('.pptx')" class="w-full h-9 px-2.5 rounded-lg btn-ghost text-[13px] flex items-center justify-between text-left">
+                <span class="flex items-center gap-2.5 text-pri">
+                  <svg class="w-4 h-4 text-mut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="14" x="3" y="3" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+                  Upload slide deck
+                </span>
+                <span class="font-mono text-[10px] text-mut">PPTX</span>
+              </button>
+              <button onclick="triggerFileInput('.txt,.md')" class="w-full h-9 px-2.5 rounded-lg btn-ghost text-[13px] flex items-center justify-between text-left">
+                <span class="flex items-center gap-2.5 text-pri">
+                  <svg class="w-4 h-4 text-mut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17 6.1H3M21 12.1H3M15.1 18H3"/></svg>
+                  Text or Markdown
+                </span>
+                <span class="font-mono text-[10px] text-mut">MD</span>
+              </button>
+              <button onclick="triggerFileInput('image/*')" class="w-full h-9 px-2.5 rounded-lg btn-ghost text-[13px] flex items-center justify-between text-left">
+                <span class="flex items-center gap-2.5 text-pri">
+                  <svg class="w-4 h-4 text-mut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+                  Photo of notes
+                </span>
+                <span class="font-mono text-[10px] text-mut">IMG</span>
+              </button>
+              <div class="my-1 border-t border-hair"></div>
+              <button onclick="openPasteNotesModal()" class="w-full h-9 px-2.5 rounded-lg btn-ghost text-[13px] flex items-center gap-2.5 text-left text-pri">
+                <svg class="w-4 h-4 text-mut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
+                Paste raw text
+              </button>
+            </div>
+            <input id="hidden-file-input" type="file" class="hidden" onchange="handleFileUpload(event)" />
+
+            <!-- Pending File Chip -->
+            <div id="pending-file-chip" class="hidden mb-2 inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-acc-soft text-[12px] font-medium">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/></svg>
+              <span id="pending-file-name">notes.pdf</span>
+              <button onclick="clearPendingFile()" class="hover:opacity-75" aria-label="Remove attachment">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+              </button>
+            </div>
+
+            <!-- Input Container (12px radius, calm hairline border) -->
+            <div class="flex items-center gap-1.5 p-1.5 rounded-xl surface-card border border-hair focus-within:border-strong transition">
+              <button onclick="toggleAttachMenu()" class="w-8 h-8 shrink-0 rounded-lg btn-ghost flex items-center justify-center" title="Attach PDF, PPTX, photo, or paste notes" aria-label="Attach notes">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+              </button>
+              <input id="prompt-input" type="text" placeholder="Ask about your notes, or type '5 mark answers' or '3D NH3'" class="flex-1 min-w-0 bg-transparent text-[13px] sm:text-[14px] text-pri px-2 py-1 focus:outline-none placeholder:text-[var(--text-muted)]" onkeydown="if(event.key==='Enter') handlePromptSubmit()" />
+              <button onclick="toggleVoiceMic()" id="mic-btn" class="w-8 h-8 shrink-0 rounded-lg btn-ghost flex items-center justify-center" title="Voice input" aria-label="Voice microphone">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+              </button>
+              <button onclick="handlePromptSubmit()" class="w-8 h-8 shrink-0 rounded-lg btn-primary flex items-center justify-center" title="Send" aria-label="Send">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- MOBILE BOTTOM NAVIGATION (<768px, uniform line icons, zero emojis) -->
+      <nav class="no-print md:hidden fixed bottom-0 inset-x-0 h-14 z-40 surface-sidebar border-t border-hair grid grid-cols-5 text-[11px] font-medium" aria-label="Mobile navigation">
+        <button onclick="mobileNav('home')" data-mnav="home" class="mnav-btn flex flex-col items-center justify-center gap-1 text-acc">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+          <span>Home</span>
+        </button>
+        <button onclick="mobileNav('study')" data-mnav="study" class="mnav-btn flex flex-col items-center justify-center gap-1 text-mut">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          <span>Study</span>
+        </button>
+        <button onclick="mobileNav('review')" data-mnav="review" class="mnav-btn flex flex-col items-center justify-center gap-1 text-mut">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="14" x="3" y="5" rx="2"/><path d="M7 9h10M7 13h6"/></svg>
+          <span>Cards</span>
+        </button>
+        <button onclick="mobileNav('progress')" data-mnav="progress" class="mnav-btn flex flex-col items-center justify-center gap-1 text-mut">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+          <span>Progress</span>
+        </button>
+        <button onclick="mobileNav('tutor')" data-mnav="tutor" class="mnav-btn flex flex-col items-center justify-center gap-1 text-mut">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>Tutor</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- MODAL CONTAINER -->
+  <div id="modal-overlay" class="hidden fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
+    <div id="modal-box" class="w-full max-w-lg max-h-[88vh] overflow-y-auto scrollbar-thin rounded-2xl surface-card border border-strong p-5" style="box-shadow: var(--shadow-float);"></div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="hidden fixed top-16 right-4 z-50 px-3.5 py-2 rounded-lg surface-raised border border-strong text-pri text-[12px] font-medium" style="box-shadow: var(--shadow-float);"></div>
+
+  <script>
+    // ===================== 1. FRESH EMPTY STATE (ZERO DEMO DATA) =====================
+    const STORAGE_KEY = 'study_studio_v3_fresh';
+    const DEFAULT_STATE = {
+      theme: 'dark',
+      sound: true,
+      socratic: true,
+      profile: {
+        exam: '',
+        examDate: '',
+        classLevel: '',
+        subjects: [],
+        dailyGoal: 'Regular',
+        onboarded: false
+      },
+      xp: 0,
+      streak: 0,
+      streakFreezes: 0,
+      hearts: 5,
+      activeChapterId: null,
+      activeView: 'home',
+      activeStudyTab: 'notes',
+      selectedMolecule: 'NH3',
+      activeEngine: 'molecule',
+      physicsParams: { force: 40, angle: 35 },
+      mathParams: { sliceAngle: 25 },
+      chapters: {},
+      cards: [],
+      attempts: [],
+      chatMessages: [],
+      flaggedItems: []
+    };
+
+    let state = loadState();
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return { ...JSON.parse(JSON.stringify(DEFAULT_STATE)), ...JSON.parse(raw) };
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    const ICONS = {
+      sun: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>',
+      moon: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>',
+      volOn: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>',
+      volOff: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/></svg>',
+      close: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+      lock: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+      flag: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg>',
+      print: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg>',
+      refresh: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>',
+      check: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+      upload: '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>'
+    };
+
+    // 3D Geometry Coordinate Reference (Computed from VSEPR rules)
+    const MOLECULES = {
+      CH4: { name: 'Methane (CH₄)', shape: 'Tetrahedral', angle: '109.5°', lp: 0, bp: 4, color: 0x38bdf8, desc: 'Symmetrical tetrahedral (4 bond pairs, 0 lone pairs). All C–H bond angles equal 109.5°.', coords: [[0,1,0],[0.94,-0.33,0],[-0.47,-0.33,0.82],[-0.47,-0.33,-0.82]], lps: [] },
+      NH3: { name: 'Ammonia (NH₃)', shape: 'Trigonal Pyramidal', angle: '107°', lp: 1, bp: 3, color: 0x2fb5a7, desc: 'Trigonal pyramidal (3 bond pairs, 1 lone pair). Lone-pair repulsion compresses the N–H angle from 109.5° to 107°.', coords: [[0.92,-0.38,0],[-0.46,-0.38,0.80],[-0.46,-0.38,-0.80]], lps: [[0,1.05,0]] },
+      H2O: { name: 'Water (H₂O)', shape: 'Bent / V-Shape', angle: '104.5°', lp: 2, bp: 2, color: 0xe5484d, desc: 'Bent geometry (2 bond pairs, 2 lone pairs). Two lone pairs compress the H–O–H bond angle to 104.5°.', coords: [[0.79,-0.61,0],[-0.79,-0.61,0]], lps: [[0,0.85,0.65],[0,0.85,-0.65]] },
+      PCl5: { name: 'Phosphorus Pentachloride (PCl₅)', shape: 'Trigonal Bipyramidal', angle: '90° / 120°', lp: 0, bp: 5, color: 0xe5a93b, desc: 'Trigonal bipyramidal (5 bond pairs, 0 lone pairs). Three equatorial bonds at 120° and two axial bonds at 90°.', coords: [[0,1.2,0],[0,-1.2,0],[1,0,0],[-0.5,0,0.866],[-0.5,0,-0.866]], lps: [] },
+      SF6: { name: 'Sulfur Hexafluoride (SF₆)', shape: 'Octahedral', angle: '90°', lp: 0, bp: 6, color: 0x818cf8, desc: 'Octahedral (6 bond pairs, 0 lone pairs). Symmetrical geometry with all 90° bond angles.', coords: [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]], lps: [] }
+    };
+
+    // ===================== 2. REAL CONTENT ANALYZER =====================
+    function analyzeNotesIntoChapter(title, subject, pageChunks) {
+      const chapId = 'chap_' + Date.now();
+      const chunks = [];
+      const definitions = [];
+      const formulas = [];
+      const keyStatements = [];
+      const subtopics = {};
+
+      pageChunks.forEach((p, idx) => {
+        const pageNum = p.page || (idx + 1);
+        const raw = (p.text || '').replace(/\s+/g, ' ').trim();
+        if (!raw) return;
+
+        const sentences = raw.split(/(?<=[.!?])\s+|\n+/).map(s => s.trim()).filter(s => s.length > 18);
+        const subtopicName = inferSubtopicHeading(sentences[0] || raw, pageNum);
+        if (!subtopics[subtopicName]) {
+          subtopics[subtopicName] = { attempts: 0, correct: 0, avgTimeMs: 10000, retries: 0, errorTypes: {} };
+        }
+
+        sentences.forEach(sent => {
+          if (/[=≈∝]|sin|cos|tan|\^|\/|\d+\s*[°%]/i.test(sent) && sent.length < 180) {
+            formulas.push({ page: pageNum, subtopic: subtopicName, text: sent });
+          }
+          const defMatch = sent.match(/^([A-Z][A-Za-z0-9\s\-()]{2,42}?)\s+(?:is defined as|refers to|means|is the|are the|:)\s+(.{15,})$/i);
+          if (defMatch) {
+            definitions.push({ page: pageNum, subtopic: subtopicName, term: defMatch[1].trim(), def: defMatch[2].trim(), full: sent });
+          } else if (sent.length >= 30 && sent.length <= 240) {
+            keyStatements.push({ page: pageNum, subtopic: subtopicName, text: sent });
+          }
+        });
+
+        chunks.push({
+          page: pageNum,
+          heading: subtopicName,
+          body: sentences.slice(0, 6).join(' ') || raw.slice(0, 500),
+          fullText: raw
+        });
+      });
+
+      if (chunks.length === 0) {
+        chunks.push({ page: 1, heading: title, body: 'No readable text was extracted.', fullText: '' });
+      }
+      if (Object.keys(subtopics).length === 0) {
+        subtopics[title] = { attempts: 0, correct: 0, avgTimeMs: 10000, retries: 0, errorTypes: {} };
+      }
+
+      const questions = buildQuestionsFromAnalysis(definitions, formulas, keyStatements, chunks);
+
+      const newCards = [];
+      definitions.slice(0, 6).forEach((d, i) => {
+        newCards.push({
+          id: `card_${chapId}_${i}`,
+          chapterId: chapId,
+          subtopic: d.subtopic,
+          front: `Define: ${d.term}`,
+          back: d.def,
+          trick: `Source: p. ${d.page}`,
+          due: Date.now(),
+          stability: 1.0, difficulty: 4, reps: 0, lapses: 0, redZone: false
+        });
+      });
+      formulas.slice(0, 4).forEach((f, i) => {
+        newCards.push({
+          id: `fcard_${chapId}_${i}`,
+          chapterId: chapId,
+          subtopic: f.subtopic,
+          front: `Key formula or relation (${f.subtopic}, p. ${f.page})`,
+          back: f.text,
+          trick: `Verify units and symbols on p. ${f.page}`,
+          due: Date.now(),
+          stability: 1.0, difficulty: 4, reps: 0, lapses: 0, redZone: false
+        });
+      });
+
+      state.cards.unshift(...newCards);
+
+      const chapter = {
+        id: chapId,
+        subject: subject || detectSubject(title + ' ' + chunks.map(c => c.body).join(' ')),
+        title,
+        masteryScore: 0,
+        levelUnlocked: 1,
+        badge: false,
+        subtopics,
+        notes: chunks,
+        definitions,
+        formulas,
+        questions,
+        tutorAnswers: []
+      };
+
+      state.chapters[chapId] = chapter;
+      state.activeChapterId = chapId;
+      sync3DEngineToText(title + ' ' + chunks.map(c => c.body).join(' '));
+      return chapter;
+    }
+
+    function inferSubtopicHeading(firstSentence, pageNum) {
+      const cleaned = firstSentence.replace(/[^\w\s\-]/g, '').trim();
+      const words = cleaned.split(/\s+/).slice(0, 5).join(' ');
+      return words.length > 4 ? words : `Section p. ${pageNum}`;
+    }
+
+    function detectSubject(text) {
+      const t = text.toLowerCase();
+      if (/(mole|atom|bond|acid|reaction|vsepr|orbital|chemistry|valence)/.test(t)) return 'Chemistry';
+      if (/(force|velocity|vector|newton|projectile|energy|ohm|physics|acceleration)/.test(t)) return 'Physics';
+      if (/(matrix|integral|derivative|conic|parabola|theorem|equation|math)/.test(t)) return 'Mathematics';
+      if (/(cell|dna|enzyme|mitosis|photosynthesis|biology|nerve)/.test(t)) return 'Biology';
+      return 'General';
+    }
+
+    function sync3DEngineToText(text) {
+      const t = text.toLowerCase();
+      if (t.includes('nh3') || t.includes('ammonia')) { state.activeEngine = 'molecule'; state.selectedMolecule = 'NH3'; }
+      else if (t.includes('h2o') || t.includes('water')) { state.activeEngine = 'molecule'; state.selectedMolecule = 'H2O'; }
+      else if (t.includes('ch4') || t.includes('methane')) { state.activeEngine = 'molecule'; state.selectedMolecule = 'CH4'; }
+      else if (t.includes('sf6')) { state.activeEngine = 'molecule'; state.selectedMolecule = 'SF6'; }
+      else if (t.includes('pcl5')) { state.activeEngine = 'molecule'; state.selectedMolecule = 'PCl5'; }
+      else if (/(vector|force|projectile|angle|velocity)/.test(t)) { state.activeEngine = 'physics'; }
+      else if (/(conic|parabola|ellipse|hyperbola|cone)/.test(t)) { state.activeEngine = 'math'; }
+    }
+
+    function buildQuestionsFromAnalysis(definitions, formulas, statements, chunks) {
+      const qs = [];
+      const distractorPool = [
+        ...definitions.map(d => d.def),
+        ...statements.map(s => s.text)
+      ];
+
+      definitions.forEach((d, idx) => {
+        const others = distractorPool.filter(x => x !== d.def).slice(0, 3);
+        while (others.length < 3) others.push('None of the definitions in this section match.');
+        const opts = [d.def, ...others];
+        const shuffled = shuffleWithAnswer(opts, 0);
+        qs.push({
+          id: `q_def_${Date.now()}_${idx}`, level: 1, type: 'mcq', subtopic: d.subtopic,
+          q: `According to your notes (p. ${d.page}), what best describes **${d.term}**?`,
+          options: shuffled.options, correct: shuffled.correctIndex,
+          hint: `Check the definition of ${d.term} on page ${d.page}.`,
+          exp: d.full, trick: `Keyword link: "${d.term}" (p. ${d.page})`, citation: `p. ${d.page}`
+        });
+      });
+
+      statements.forEach((s, idx) => {
+        const words = s.text.split(/\s+/);
+        if (words.length < 6) return;
+        const targetWord = words.find(w => w.length > 5 && /^[A-Za-z]+$/.test(w)) || words[Math.floor(words.length / 2)];
+        const cloze = s.text.replace(targetWord, '______');
+        const otherWords = statements.flatMap(st => st.text.split(/\s+/)).filter(w => w.length > 4 && /^[A-Za-z]+$/.test(w) && w.toLowerCase() !== targetWord.toLowerCase());
+        const uniqueOthers = [...new Set(otherWords)].slice(0, 3);
+        while (uniqueOthers.length < 3) uniqueOthers.push('None');
+        const shuffled = shuffleWithAnswer([targetWord, ...uniqueOthers], 0);
+        qs.push({
+          id: `q_st_${Date.now()}_${idx}`, level: idx % 2 === 0 ? 2 : 4, type: 'mcq', subtopic: s.subtopic,
+          q: `Complete this statement from your notes (p. ${s.page}): "${cloze}"`,
+          options: shuffled.options, correct: shuffled.correctIndex,
+          hint: `Review ${s.subtopic} on page ${s.page}.`,
+          exp: s.text, trick: `Exact note recall (p. ${s.page})`, citation: `p. ${s.page}`
+        });
+      });
+
+      formulas.forEach((f, idx) => {
+        const nums = f.text.match(/\b\d+(?:\.\d+)?\b/g);
+        if (nums && nums.length > 0) {
+          const val = parseFloat(nums[0]);
+          const masked = f.text.replace(nums[0], '[ ? ]');
+          qs.push({
+            id: `q_num_${Date.now()}_${idx}`, level: 3, type: 'numerical', subtopic: f.subtopic,
+            q: `From your notes (p. ${f.page}), find the missing value in: "${masked}"`,
+            answer: val, tolerance: Math.max(0.1, val * 0.02),
+            hint: `Check the exact value in ${f.subtopic} on p. ${f.page}.`,
+            exp: f.text, trick: `Formula check on p. ${f.page}`, citation: `p. ${f.page}`
+          });
+        }
+      });
+
+      qs.slice(0, 6).forEach((q, idx) => {
+        qs.push({ ...q, id: `q_boss_${Date.now()}_${idx}`, level: 5 });
+      });
+
+      return qs;
+    }
+
+    function shuffleWithAnswer(arr, correctIdx) {
+      const tagged = arr.map((v, i) => ({ v, isCorrect: i === correctIdx }));
+      for (let i = tagged.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [tagged[i], tagged[j]] = [tagged[j], tagged[i]];
+      }
+      return {
+        options: tagged.map(x => x.v),
+        correctIndex: tagged.findIndex(x => x.isCorrect)
+      };
+    }
+
+    // ===================== 3. UTILITIES & SOUND =====================
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.classList.add('hidden'), 2600);
+    }
+
+    function playTone(freq = 520, dur = 0.08) {
+      if (!state.sound) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.05, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(); osc.stop(ctx.currentTime + dur);
+      } catch (e) {}
+    }
+
+    function renderMath(str) {
+      if (!str) return '';
+      return escapeHtml(str).replace(/\*\*([^*]+)\*\*/g, '<strong class="font-medium text-pri">$1</strong>').replace(/\$\$([^$]+)\$\$|\$([^$]+)\$/g, (_, block, inline) => {
+        const tex = block || inline;
+        try {
+          return katex.renderToString(tex, { displayMode: !!block, throwOnError: false });
+        } catch (e) { return tex; }
+      });
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    // ===================== 4. THEME, SIDEBAR & NAVIGATION =====================
+    function applyTheme() {
+      const html = document.documentElement;
+      const btn = document.getElementById('theme-btn');
+      if (state.theme === 'dark') {
+        html.classList.add('dark');
+        btn.innerHTML = ICONS.sun;
+      } else {
+        html.classList.remove('dark');
+        btn.innerHTML = ICONS.moon;
+      }
+    }
+    function toggleTheme() {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      saveState(); applyTheme();
+      if (state.activeView === 'progress') renderProgressView();
+    }
+    function toggleSound() {
+      state.sound = !state.sound;
+      saveState();
+      renderSoundToggle();
+      showToast(state.sound ? 'Sound effects enabled' : 'Sound effects muted');
+    }
+    function renderSoundToggle() {
+      document.getElementById('sound-icon').innerHTML = state.sound ? ICONS.volOn : ICONS.volOff;
+      document.getElementById('sound-label').textContent = state.sound ? 'Sound on' : 'Sound off';
+    }
+
+    let sidebarOpenDesktop = true;
+    function toggleSidebar(force) {
+      const sb = document.getElementById('sidebar');
+      const bd = document.getElementById('sidebar-backdrop');
+      const isMobile = window.innerWidth < 768;
+      if (isMobile) {
+        const open = typeof force === 'boolean' ? force : sb.classList.contains('-translate-x-full');
+        sb.classList.toggle('-translate-x-full', !open);
+        bd.classList.toggle('hidden', !open);
+      } else {
+        sidebarOpenDesktop = typeof force === 'boolean' ? force : !sidebarOpenDesktop;
+        sb.classList.toggle('hidden', !sidebarOpenDesktop);
+      }
+    }
+
+    function updateBreadcrumb() {
+      const el = document.getElementById('header-breadcrumb');
+      const chap = state.activeChapterId ? state.chapters[state.activeChapterId] : null;
+      if (state.activeView === 'home') {
+        el.innerHTML = `<span class="font-medium text-pri">Home</span>`;
+      } else if (state.activeView === 'study') {
+        el.innerHTML = chap
+          ? `<button onclick="goHome()" class="text-mut hover:text-pri transition">Home</button><span class="text-mut">/</span><span class="font-medium text-pri truncate">${escapeHtml(chap.title)}</span><span class="hidden sm:inline-block px-2 py-0.5 rounded text-[11px] surface-raised text-sec border border-hair">${escapeHtml(chap.subject)}</span>`
+          : `<span class="font-medium text-pri">Study workspace</span>`;
+      } else if (state.activeView === 'progress') {
+        el.innerHTML = `<span class="font-medium text-pri">Progress and diagnostics</span>`;
+      } else if (state.activeView === 'planner') {
+        el.innerHTML = `<span class="font-medium text-pri">Study planner</span>`;
+      }
+    }
+
+    function updateSidebarNavHighlight() {
+      const key = (state.activeView === 'study' && state.activeStudyTab === 'cards') ? 'review' : state.activeView;
+      document.querySelectorAll('.snav-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.snav === key);
+      });
+    }
+
+    function setMainView(view) {
+      state.activeView = view;
+      saveState();
+      ['home', 'study', 'progress', 'planner'].forEach(v => {
+        document.getElementById('view-' + v).classList.toggle('hidden', v !== view);
+      });
+      if (view === 'home') renderHomeCards();
+      if (view === 'study') renderStudyStage();
+      if (view === 'progress') renderProgressView();
+      if (view === 'planner') renderPlannerView();
+      updateBreadcrumb();
+      updateSidebarNavHighlight();
+      updateMobileNavHighlight(view);
+      if (window.innerWidth < 768) toggleSidebar(false);
+    }
+
+    function goHome() { setMainView('home'); }
+
+    function mobileNav(target) {
+      if (target === 'home') { toggleMobileTutorSheet(false); setMainView('home'); }
+      else if (target === 'study') { toggleMobileTutorSheet(false); setMainView('study'); }
+      else if (target === 'review') { toggleMobileTutorSheet(false); openReviewSession(); }
+      else if (target === 'progress') { toggleMobileTutorSheet(false); setMainView('progress'); }
+      else if (target === 'tutor') {
+        setMainView('study');
+        toggleMobileTutorSheet(true);
+      }
+      updateMobileNavHighlight(target);
+    }
+
+    function updateMobileNavHighlight(active) {
+      document.querySelectorAll('.mnav-btn').forEach(btn => {
+        const isAct = btn.dataset.mnav === active;
+        btn.classList.toggle('text-acc', isAct);
+        btn.classList.toggle('text-mut', !isAct);
+      });
+    }
+
+    function toggleMobileTutorSheet(open) {
+      const tp = document.getElementById('tutor-pane');
+      if (window.innerWidth < 768) {
+        tp.classList.toggle('hidden', !open);
+        tp.classList.toggle('flex', open);
+      }
+    }
+
+    function setStudyTab(tab) {
+      state.activeStudyTab = tab;
+      saveState();
+      renderStudyStage();
+      updateSidebarNavHighlight();
+    }
+
+    function selectChapter(chapId) {
+      state.activeChapterId = chapId;
+      saveState();
+      setMainView('study');
+    }
+
+    // ===================== 5. RENDERING SIDEBAR & HOME =====================
+    function renderHeaderAndSidebar() {
+      document.getElementById('hdr-streak').textContent = state.streak;
+      document.getElementById('hdr-xp').textContent = state.xp;
+      document.getElementById('hdr-hearts').textContent = state.hearts;
+      renderSoundToggle();
+
+      const hasExam = state.profile.exam && state.profile.examDate;
+      document.getElementById('sidebar-exam-name').textContent = state.profile.exam || 'Set target exam';
+      if (hasExam) {
+        const days = Math.max(0, Math.ceil((new Date(state.profile.examDate) - new Date()) / 86400000));
+        document.getElementById('sidebar-days-left').textContent = `${days}d left`;
+      } else {
+        document.getElementById('sidebar-days-left').textContent = 'No date';
+      }
+      document.getElementById('sidebar-daily-goal').textContent = `Pace: ${state.profile.dailyGoal}`;
+
+      const chapList = Object.values(state.chapters);
+      const avgMastery = chapList.length ? Math.round(chapList.reduce((a, c) => a + c.masteryScore, 0) / chapList.length) : 0;
+      document.getElementById('sidebar-goal-bar').style.width = `${avgMastery}%`;
+
+      const dueCards = state.cards.filter(c => c.due <= Date.now());
+      document.getElementById('sidebar-due-badge').textContent = dueCards.length;
+
+      document.getElementById('chapter-count-label').textContent = chapList.length;
+      document.getElementById('sidebar-chapters').innerHTML = chapList.length === 0
+        ? `<div class="px-2.5 py-3 rounded-lg border border-dashed border-hair text-[12px] text-mut">No chapters yet. Import notes to start.</div>`
+        : chapList.map(c => {
+            const active = c.id === state.activeChapterId && state.activeView === 'study';
+            return `
+              <button onclick="selectChapter('${c.id}')" class="w-full text-left px-2.5 py-2 rounded-lg flex items-center justify-between gap-2 transition ${active ? 'surface-raised text-pri' : 'btn-ghost'}">
+                <div class="min-w-0">
+                  <div class="text-[13px] font-medium truncate text-pri">${escapeHtml(c.title)}</div>
+                  <div class="text-[11px] text-mut">${escapeHtml(c.subject)} · Lv ${c.levelUnlocked}</div>
+                </div>
+                <span class="text-[11px] font-mono tabular shrink-0 ${c.masteryScore < 70 && c.masteryScore > 0 ? 'text-[var(--danger)]' : 'text-sec'}">${c.masteryScore}%</span>
+              </button>`;
+          }).join('');
+
+      document.getElementById('sidebar-attempts').innerHTML = state.attempts.length === 0
+        ? `<div class="px-2.5 py-1.5 text-[12px] text-mut">No quiz attempts yet</div>`
+        : state.attempts.slice(0, 5).map(a => `
+            <div class="px-2.5 py-1.5 rounded-lg flex items-center justify-between text-[12px]">
+              <span class="truncate text-sec">${escapeHtml(a.title)}</span>
+              <span class="font-mono tabular text-pri ml-2">${a.score}%</span>
+            </div>
+          `).join('');
+    }
+
+    function renderHomeCards() {
+      const chapList = Object.values(state.chapters);
+      const host = document.getElementById('home-chapter-cards');
+      if (chapList.length === 0) {
+        host.innerHTML = `
+          <div id="home-dropzone" class="rounded-xl surface-card border border-dashed border-strong p-8 text-center space-y-4 transition">
+            <div class="mx-auto w-10 h-10 rounded-lg surface-raised border border-hair flex items-center justify-center text-sec">
+              ${ICONS.upload}
+            </div>
+            <div class="space-y-1">
+              <div class="text-[15px] font-medium text-pri">Drop a PDF, slide deck, or text file here</div>
+              <p class="text-[13px] text-sec max-w-md mx-auto">Nothing is pre-loaded. Your notes stay in this browser and are analyzed locally into study sheets, quizzes, and flashcards.</p>
+            </div>
+            <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+              <button onclick="triggerFileInput('.pdf,.pptx,.txt,.md')" class="h-9 px-4 rounded-lg btn-secondary text-[13px] font-medium">Choose file</button>
+              <button onclick="openPasteNotesModal()" class="h-9 px-4 rounded-lg btn-ghost text-[13px] font-medium">Paste text instead</button>
+            </div>
+          </div>`;
+        attachHomeDropzone();
+        return;
+      }
+
+      host.innerHTML = `
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-[14px] font-medium text-pri">Your chapters</h2>
+            <span class="text-[12px] font-mono tabular text-mut">${chapList.length} total</span>
+          </div>
+          <div class="rounded-xl surface-card border border-hair divide-y divide-[var(--border-hairline)] overflow-hidden">
+            ${chapList.map(c => `
+              <button onclick="selectChapter('${c.id}')" class="w-full px-4 py-3.5 text-left flex items-center justify-between gap-4 hover:bg-[var(--bg-hover)] transition">
+                <div class="min-w-0 space-y-0.5">
+                  <div class="text-[14px] font-medium text-pri truncate">${escapeHtml(c.title)}</div>
+                  <div class="text-[12px] text-mut">${escapeHtml(c.subject)} · ${(c.notes || []).length} sections · Level ${c.levelUnlocked} of 5</div>
+                </div>
+                <div class="flex items-center gap-4 shrink-0">
+                  <div class="hidden sm:block w-24 h-1.5 rounded-full surface-raised overflow-hidden">
+                    <div class="h-full bg-acc rounded-full" style="width:${c.masteryScore}%"></div>
+                  </div>
+                  <span class="w-10 text-right font-mono text-[12px] tabular text-pri">${c.masteryScore}%</span>
+                </div>
+              </button>
+            `).join('')}
+          </div>
+        </div>`;
+    }
+
+    function attachHomeDropzone() {
+      const dz = document.getElementById('home-dropzone');
+      if (!dz) return;
+      ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('dropzone-active'); }));
+      ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('dropzone-active'); }));
+      dz.addEventListener('drop', e => {
+        const file = e.dataTransfer?.files?.[0];
+        if (file) handleFileUpload({ target: { files: [file] } });
+      });
+    }
+
+    // ===================== 6. STUDY STAGE & TABS =====================
+    function renderStudyStage() {
+      document.querySelectorAll('.study-tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === state.activeStudyTab);
+      });
+
+      const chap = state.activeChapterId ? state.chapters[state.activeChapterId] : null;
+      document.getElementById('tutor-sync-label').textContent = chap ? chap.title : 'No chapter selected';
+      document.getElementById('socratic-btn').textContent = state.socratic ? 'Socratic: On' : 'Socratic: Off';
+      renderTutorMessages();
+
+      const body = document.getElementById('study-tab-body');
+      if (state.activeStudyTab === '3d') { render3DTutor(body); return; }
+      if (state.activeStudyTab === 'cards') { renderFlashcards(body); return; }
+
+      if (!chap) {
+        body.innerHTML = `
+          <div class="max-w-lg mx-auto mt-6 p-8 rounded-xl surface-card border border-dashed border-strong text-center space-y-3">
+            <div class="text-[15px] font-medium text-pri">No chapter loaded</div>
+            <p class="text-[13px] text-sec">Import a PDF, slide deck, or paste notes to build your study sheet, quiz tower, and flashcards.</p>
+            <div class="pt-1">
+              <button onclick="openPasteNotesModal()" class="h-9 px-4 rounded-lg btn-primary text-[13px] font-medium">Add study notes</button>
+            </div>
+          </div>`;
+        return;
+      }
+
+      if (state.activeStudyTab === 'quiz') renderQuizArena(body, chap);
+      else if (state.activeStudyTab === 'notes') renderStudySheet(body, chap);
+      else if (state.activeStudyTab === 'tutorAnswers') renderTutorAnswers(body, chap);
+    }
+
+    // ===================== 7. PLAYABLE 5-LEVEL QUIZ ARENA =====================
+    let quizSession = null;
+
+    function renderQuizArena(container, chap) {
+      if (quizSession && quizSession.chapterId === chap.id) {
+        renderActiveQuestion(container, chap);
+        return;
+      }
+      const totalQs = (chap.questions || []).length;
+      if (totalQs === 0) {
+        container.innerHTML = `
+          <div class="p-6 rounded-xl surface-card border border-hair text-center space-y-3">
+            <h2 class="text-[15px] font-medium text-pri">Not enough structured sentences for a quiz</h2>
+            <p class="text-[13px] text-sec">Upload a richer PDF/PPTX or paste full definitions and paragraphs from your textbook.</p>
+            <button onclick="openPasteNotesModal()" class="h-9 px-4 rounded-lg btn-primary text-[13px] font-medium">Add more notes</button>
+          </div>`;
+        return;
+      }
+
+      const levels = [
+        { lvl: 1, name: 'Recall', desc: 'Definitions, symbols, and direct facts from your notes', xp: 10 },
+        { lvl: 2, name: 'Conceptual', desc: 'Statement completion and reasoning from your sections', xp: 20 },
+        { lvl: 3, name: 'Application', desc: 'Formulas and numericals extracted from your notes', xp: 30 },
+        { lvl: 4, name: 'Exam trap', desc: 'Edge cases and precise phrasing from your material', xp: 40 },
+        { lvl: 5, name: 'Boss fight', desc: 'Mixed challenge across the full chapter', xp: 50 }
+      ];
+
+      container.innerHTML = `
+        <div class="space-y-5 max-w-2xl">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-[18px] font-medium text-pri">${escapeHtml(chap.title)}</h2>
+              <p class="text-[13px] text-sec mt-0.5">${totalQs} grounded questions · Score 80% or higher to unlock the next level</p>
+            </div>
+            <label class="flex items-center gap-2 text-[12px] text-sec cursor-pointer select-none">
+              <input type="checkbox" id="practice-mode-chk" class="accent-[var(--accent)]" />
+              Practice mode (keep hearts)
+            </label>
+          </div>
+
+          <div class="rounded-xl surface-card border border-hair divide-y divide-[var(--border-hairline)] overflow-hidden">
+            ${levels.map(l => {
+              const unlocked = l.lvl <= chap.levelUnlocked;
+              const lvlCount = (chap.questions || []).filter(q => q.level === l.lvl).length;
+              return `
+                <div class="p-4 flex items-center justify-between gap-4 ${unlocked ? '' : 'opacity-55'}">
+                  <div class="min-w-0 space-y-0.5">
+                    <div class="flex items-center gap-2">
+                      <span class="font-mono text-[11px] tabular px-1.5 py-0.5 rounded surface-raised text-sec">Lv ${l.lvl}</span>
+                      <span class="text-[14px] font-medium text-pri">${l.name}</span>
+                      <span class="text-[11px] font-mono tabular text-mut">+${l.xp} XP</span>
+                    </div>
+                    <div class="text-[12px] text-sec">${l.desc} · <span class="font-mono tabular">${lvlCount || totalQs} Qs</span></div>
+                  </div>
+                  ${unlocked
+                    ? `<button onclick="startQuiz('${chap.id}', ${l.lvl})" class="h-8 px-3.5 rounded-lg btn-primary text-[12px] font-medium shrink-0">Start</button>`
+                    : `<span class="text-[12px] text-mut inline-flex items-center gap-1.5 shrink-0">${ICONS.lock} Pass Lv ${l.lvl - 1}</span>`}
+                </div>`;
+            }).join('')}
+          </div>
+        </div>`;
+    }
+
+    function startQuiz(chapterId, level, isRedemption = false) {
+      const chap = state.chapters[chapterId];
+      if (!chap) return;
+      let pool = (chap.questions || []).filter(q => q.level === level);
+      if (pool.length === 0) pool = chap.questions || [];
+      if (pool.length === 0) { showToast('No questions available for this chapter yet.'); return; }
+      const practice = document.getElementById('practice-mode-chk')?.checked || false;
+      quizSession = {
+        chapterId, level, isRedemption, practice,
+        questions: pool.slice(0, isRedemption ? 5 : 10),
+        idx: 0, correctCount: 0, combo: 1, xpEarned: 0,
+        hintShown: false, answered: false, qStart: Date.now()
+      };
+      setStudyTab('quiz');
+    }
+
+    function renderActiveQuestion(container, chap) {
+      const q = quizSession.questions[quizSession.idx];
+      if (!q) { finishQuiz(container, chap); return; }
+      const pct = Math.round((quizSession.idx / quizSession.questions.length) * 100);
+      container.innerHTML = `
+        <div class="space-y-4 max-w-2xl">
+          <div class="flex items-center justify-between gap-2 text-[12px]">
+            <span class="font-mono tabular text-sec">${quizSession.isRedemption ? 'Redemption' : 'Level ' + quizSession.level} · Question ${quizSession.idx + 1} of ${quizSession.questions.length}</span>
+            <div class="flex items-center gap-3 font-mono tabular">
+              <span class="text-acc">Combo ×${quizSession.combo}</span>
+              <button onclick="reportItem('${q.id}', 'question')" class="btn-ghost px-2 py-1 rounded-md inline-flex items-center gap-1 text-[11px]" title="Report issue">${ICONS.flag} Report</button>
+              <button onclick="quizSession=null; renderStudyStage()" class="btn-ghost px-2 py-1 rounded-md text-[11px]">Exit</button>
+            </div>
+          </div>
+
+          <div class="w-full h-1 rounded-full surface-raised overflow-hidden">
+            <div class="h-full bg-acc transition-all" style="width:${pct}%"></div>
+          </div>
+
+          <div class="p-5 rounded-xl surface-card border border-hair space-y-5">
+            <div class="flex items-center justify-between text-[12px] text-mut">
+              <span>Topic: <span class="text-sec font-medium">${escapeHtml(q.subtopic)}</span></span>
+              <span class="font-mono">${escapeHtml(q.citation || 'Notes')}</span>
+            </div>
+
+            <div class="text-[15px] font-medium text-pri leading-relaxed">${renderMath(q.q)}</div>
+
+            ${q.type === 'numerical' ? `
+              <div class="flex gap-2">
+                <input id="num-ans-input" type="number" step="any" placeholder="Enter numerical value" class="flex-1 h-10 px-3 rounded-lg surface-raised border border-hair text-pri font-mono text-[13px] focus:outline-none focus:border-strong" ${quizSession.answered ? 'disabled' : ''} />
+                <button onclick="submitNumericalAnswer()" class="h-10 px-4 rounded-lg btn-primary text-[13px] font-medium" ${quizSession.answered ? 'disabled' : ''}>Submit</button>
+              </div>
+            ` : `
+              <div class="space-y-2">
+                ${q.options.map((opt, i) => `
+                  <button onclick="submitMcqAnswer(${i})" data-opt="${i}" class="quiz-opt w-full text-left p-3 rounded-lg border border-hair surface-canvas hover:border-strong transition flex items-start gap-3 text-[13px] leading-relaxed" ${quizSession.answered ? 'disabled' : ''}>
+                    <span class="keycap mt-0.5 shrink-0">${i + 1}</span>
+                    <span class="text-pri">${renderMath(opt)}</span>
+                  </button>
+                `).join('')}
+              </div>
+            `}
+
+            <div id="quiz-feedback" class="hidden pt-2 border-t border-hair"></div>
+
+            <div class="flex items-center justify-between pt-1">
+              ${quizSession.level < 5 ? `<button onclick="showQuizHint()" class="text-[12px] text-sec hover:text-pri inline-flex items-center gap-1.5 transition">Show hint <span class="keycap">H</span></button>` : `<span></span>`}
+              <button id="next-q-btn" onclick="nextQuestion()" class="hidden h-9 px-4 rounded-lg btn-primary text-[13px] font-medium inline-flex items-center gap-2">Continue <span class="font-mono text-[11px] opacity-75">Enter</span></button>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function showQuizHint() {
+      const q = quizSession.questions[quizSession.idx];
+      quizSession.hintShown = true;
+      const fb = document.getElementById('quiz-feedback');
+      fb.classList.remove('hidden');
+      fb.innerHTML = `<div class="p-3 rounded-lg bg-warn-soft text-[12px] leading-relaxed"><strong class="font-medium">Hint:</strong> ${renderMath(q.hint)}</div>`;
+    }
+
+    function submitMcqAnswer(idx) {
+      if (!quizSession || quizSession.answered) return;
+      const q = quizSession.questions[quizSession.idx];
+      const isCorrect = idx === q.correct;
+      handleQuizResult(isCorrect);
+      document.querySelectorAll('.quiz-opt').forEach((btn, i) => {
+        if (i === q.correct) btn.style.borderColor = 'var(--positive)';
+        else if (i === idx && !isCorrect) btn.style.borderColor = 'var(--danger)';
+      });
+    }
+
+    function submitNumericalAnswer() {
+      if (!quizSession || quizSession.answered) return;
+      const q = quizSession.questions[quizSession.idx];
+      const val = parseFloat(document.getElementById('num-ans-input').value);
+      if (isNaN(val)) { showToast('Enter a valid number'); return; }
+      const isCorrect = Math.abs(val - q.answer) <= (q.tolerance || 0.1);
+      handleQuizResult(isCorrect);
+    }
+
+    function handleQuizResult(isCorrect) {
+      quizSession.answered = true;
+      const q = quizSession.questions[quizSession.idx];
+      const elapsed = Date.now() - quizSession.qStart;
+      const chap = state.chapters[quizSession.chapterId];
+      const st = chap.subtopics[q.subtopic] || (chap.subtopics[q.subtopic] = { attempts: 0, correct: 0, avgTimeMs: 10000, retries: 0, errorTypes: {} });
+      st.attempts += 1;
+
+      if (isCorrect) {
+        st.correct += 1;
+        quizSession.correctCount += 1;
+        const gain = quizSession.level * 10 * Math.min(3, quizSession.combo);
+        quizSession.xpEarned += gain;
+        state.xp += gain;
+        quizSession.combo = Math.min(3, quizSession.combo + 1);
+        playTone(660, 0.09);
+      } else {
+        quizSession.combo = 1;
+        st.retries += 1;
+        const errType = elapsed < 3000 ? 'Careless slip' : (q.type === 'numerical' ? 'Calculation slip' : (quizSession.level === 1 ? 'Memory lapse' : 'Conceptual gap'));
+        st.errorTypes[errType] = (st.errorTypes[errType] || 0) + 1;
+        if (!quizSession.practice && state.hearts > 0) state.hearts -= 1;
+        if (!state.cards.some(c => c.front === q.q)) {
+          state.cards.unshift({
+            id: 'card_' + Date.now(), chapterId: chap.id, subtopic: q.subtopic,
+            front: q.q, back: q.exp, trick: q.trick,
+            due: Date.now(), stability: 1.0, difficulty: 5, reps: 0, lapses: 1, redZone: true
+          });
+        }
+        playTone(240, 0.12);
+      }
+      saveState(); renderHeaderAndSidebar();
+
+      const fb = document.getElementById('quiz-feedback');
+      fb.classList.remove('hidden');
+      fb.innerHTML = `
+        <div class="p-3.5 rounded-lg ${isCorrect ? 'bg-pos-soft' : 'bg-dan-soft'} text-[12px] space-y-1.5">
+          <div class="font-medium">${isCorrect ? 'Correct · +' + (quizSession.level * 10) + ' XP' : 'Incorrect · Added to your weak-spot flashcards'}</div>
+          <div class="text-pri leading-relaxed">${renderMath(q.exp)}</div>
+          <div class="text-mut font-mono text-[11px]">${escapeHtml(q.trick)}</div>
+        </div>`;
+      document.getElementById('next-q-btn').classList.remove('hidden');
+    }
+
+    function nextQuestion() {
+      quizSession.idx += 1;
+      quizSession.answered = false;
+      quizSession.hintShown = false;
+      quizSession.qStart = Date.now();
+      renderStudyStage();
+    }
+
+    function finishQuiz(container, chap) {
+      const score = Math.round((quizSession.correctCount / quizSession.questions.length) * 100);
+      if (score >= 80 && quizSession.level >= chap.levelUnlocked && chap.levelUnlocked < 5) {
+        chap.levelUnlocked += 1;
+      }
+      chap.masteryScore = chap.masteryScore === 0 ? score : Math.round((chap.masteryScore * 0.5) + (score * 0.5));
+      if (state.streak === 0) state.streak = 1;
+      state.attempts.unshift({ id: 'att_' + Date.now(), chapterId: chap.id, title: `${chap.title.slice(0, 18)} · Lv ${quizSession.level}`, score, xp: quizSession.xpEarned, date: new Date().toISOString().slice(0,10) });
+      const xpWon = quizSession.xpEarned;
+      quizSession = null;
+      saveState(); renderHeaderAndSidebar();
+
+      container.innerHTML = `
+        <div class="max-w-lg p-6 rounded-xl surface-card border border-hair space-y-4">
+          <div class="space-y-1">
+            <div class="text-[12px] font-mono tabular text-acc">${score >= 80 ? 'Level passed' : 'Review recommended'}</div>
+            <h2 class="text-[24px] font-medium tabular text-pri">${score}%</h2>
+            <p class="text-[13px] text-sec">${score >= 80 ? 'Next quiz level unlocked.' : 'Review your weak-spot flashcards before retrying.'} Earned +${xpWon} XP.</p>
+          </div>
+          <div class="flex gap-2 pt-1">
+            <button onclick="renderStudyStage()" class="h-9 px-4 rounded-lg btn-primary text-[13px] font-medium">Back to levels</button>
+            <button onclick="setStudyTab('cards')" class="h-9 px-4 rounded-lg btn-secondary text-[13px] font-medium">Review flashcards</button>
+          </div>
+        </div>`;
+    }
+
+    // ===================== 8. INTERACTIVE 3D VISUAL LAB =====================
+    let threeState = { animId: null };
+
+    function render3DTutor(container) {
+      const mol = MOLECULES[state.selectedMolecule] || MOLECULES.NH3;
+      container.innerHTML = `
+        <div class="space-y-4 max-w-2xl">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="inline-flex p-1 rounded-lg surface-raised border border-hair gap-1">
+              <button onclick="switch3DEngine('molecule')" class="h-7 px-3 rounded-md text-[12px] font-medium transition ${state.activeEngine==='molecule'?'surface-card text-pri':'text-sec hover:text-pri'}">Chemistry VSEPR</button>
+              <button onclick="switch3DEngine('physics')" class="h-7 px-3 rounded-md text-[12px] font-medium transition ${state.activeEngine==='physics'?'surface-card text-pri':'text-sec hover:text-pri'}">Physics vectors</button>
+              <button onclick="switch3DEngine('math')" class="h-7 px-3 rounded-md text-[12px] font-medium transition ${state.activeEngine==='math'?'surface-card text-pri':'text-sec hover:text-pri'}">Conic slices</button>
+            </div>
+            <span class="text-[12px] text-mut">Drag viewport to rotate</span>
+          </div>
+
+          ${state.activeEngine === 'molecule' ? `
+            <div class="flex flex-wrap gap-1.5">
+              ${Object.keys(MOLECULES).map(k => `
+                <button onclick="selectMolecule('${k}')" class="h-7 px-2.5 rounded-md text-[12px] font-mono transition ${state.selectedMolecule===k?'bg-acc font-medium':'surface-card border border-hair text-sec hover:border-strong'}">${k}</button>
+              `).join('')}
+            </div>
+          ` : state.activeEngine === 'physics' ? `
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl surface-card border border-hair text-[12px]">
+              <label class="space-y-1.5">
+                <div class="flex justify-between"><span class="text-sec">Force F</span><span class="font-mono tabular text-pri">${state.physicsParams.force} N</span></div>
+                <input type="range" min="10" max="100" value="${state.physicsParams.force}" oninput="updatePhysicsSlider('force', this.value)" class="w-full accent-[var(--accent)]" />
+              </label>
+              <label class="space-y-1.5">
+                <div class="flex justify-between"><span class="text-sec">Angle θ</span><span class="font-mono tabular text-pri">${state.physicsParams.angle}°</span></div>
+                <input type="range" min="0" max="90" value="${state.physicsParams.angle}" oninput="updatePhysicsSlider('angle', this.value)" class="w-full accent-[var(--accent)]" />
+              </label>
+            </div>
+          ` : `
+            <div class="p-4 rounded-xl surface-card border border-hair text-[12px]">
+              <label class="space-y-1.5 block">
+                <div class="flex justify-between"><span class="text-sec">Plane slice angle</span><span class="font-mono tabular text-pri">${state.mathParams.sliceAngle}°</span></div>
+                <input type="range" min="0" max="85" value="${state.mathParams.sliceAngle}" oninput="updateMathSlider(this.value)" class="w-full accent-[var(--accent)]" />
+              </label>
+            </div>
+          `}
+
+          <div class="relative w-full h-64 sm:h-80 rounded-xl bg-[#0D0D0E] border border-hair overflow-hidden">
+            <div id="three-canvas-host" class="w-full h-full"></div>
+            <div class="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-black/65 border border-white/10 text-[11px] font-mono tabular text-[#EDEDED] pointer-events-none">
+              ${state.activeEngine === 'molecule' ? `${mol.name} · ${mol.angle}` : state.activeEngine === 'physics' ? `Fx = ${(state.physicsParams.force*Math.cos(state.physicsParams.angle*Math.PI/180)).toFixed(1)} N · Fy = ${(state.physicsParams.force*Math.sin(state.physicsParams.angle*Math.PI/180)).toFixed(1)} N` : `Conic: ${state.mathParams.sliceAngle < 10 ? 'Circle' : state.mathParams.sliceAngle < 45 ? 'Ellipse' : state.mathParams.sliceAngle < 55 ? 'Parabola' : 'Hyperbola'}`}
+            </div>
+          </div>
+
+          <div class="p-4 rounded-xl surface-card border border-hair space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[14px] font-medium text-pri">${state.activeEngine === 'molecule' ? mol.shape : state.activeEngine === 'physics' ? '3D Force Vector Decomposition' : 'Double-Cone Sectioning'}</span>
+              ${state.activeEngine === 'molecule' && mol.lp > 0 ? `<button onclick="highlightLonePairInTutor()" class="h-7 px-2.5 rounded-md bg-warn-soft text-[11px] font-medium">Explain lone pair</button>` : ''}
+            </div>
+            <p class="text-[13px] text-sec leading-relaxed">${state.activeEngine === 'molecule' ? mol.desc : state.activeEngine === 'physics' ? 'Adjust Force and Angle θ to inspect orthogonal components Fx and Fy in three dimensions.' : 'Tilt the slicing plane across the cone to transition from Circle to Ellipse, Parabola, and Hyperbola.'}</p>
+          </div>
+        </div>`;
+
+      initThreeScene();
+    }
+
+    function switch3DEngine(eng) { state.activeEngine = eng; saveState(); renderStudyStage(); }
+    function selectMolecule(m) { state.selectedMolecule = m; saveState(); renderStudyStage(); }
+    function updatePhysicsSlider(k, v) { state.physicsParams[k] = Number(v); saveState(); renderStudyStage(); }
+    function updateMathSlider(v) { state.mathParams.sliceAngle = Number(v); saveState(); renderStudyStage(); }
+    function highlightLonePairInTutor() {
+      state.chatMessages.push({ role: 'tutor', text: `**Lone pair repulsion (${state.selectedMolecule}):** The amber lobe marks a non-bonding lone pair. Lone pairs occupy more space around the central atom than bond pairs, compressing the adjacent bond angles.`, citation: '3D VSEPR Lab' });
+      saveState(); renderTutorMessages();
+      if (window.innerWidth < 768) toggleMobileTutorSheet(true);
+    }
+
+    function initThreeScene() {
+      const host = document.getElementById('three-canvas-host');
+      if (!host || typeof THREE === 'undefined') return;
+      if (threeState.animId) cancelAnimationFrame(threeState.animId);
+      host.innerHTML = '';
+
+      try {
+        const w = host.clientWidth || 320, h = host.clientHeight || 260;
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 100);
+        camera.position.set(0, 0.6, 4.2);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(w, h);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        host.appendChild(renderer.domElement);
+
+        scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+        const dir = new THREE.DirectionalLight(0xffffff, 0.9);
+        dir.position.set(4, 6, 5);
+        scene.add(dir);
+
+        const group = new THREE.Group();
+        scene.add(group);
+
+        if (state.activeEngine === 'molecule') {
+          const mol = MOLECULES[state.selectedMolecule] || MOLECULES.NH3;
+          const center = new THREE.Mesh(new THREE.SphereGeometry(0.42, 24, 24), new THREE.MeshStandardMaterial({ color: mol.color, roughness: 0.3 }));
+          group.add(center);
+          mol.coords.forEach(pt => {
+            const v = new THREE.Vector3(pt[0]*1.35, pt[1]*1.35, pt[2]*1.35);
+            const atom = new THREE.Mesh(new THREE.SphereGeometry(0.24, 20, 20), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4 }));
+            atom.position.copy(v);
+            group.add(atom);
+            const cylGeo = new THREE.CylinderGeometry(0.06, 0.06, v.length(), 12);
+            const cyl = new THREE.Mesh(cylGeo, new THREE.MeshStandardMaterial({ color: 0x94a3b8 }));
+            cyl.position.copy(v.clone().multiplyScalar(0.5));
+            cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), v.clone().normalize());
+            group.add(cyl);
+          });
+          mol.lps.forEach(lp => {
+            const lobe = new THREE.Mesh(new THREE.SphereGeometry(0.32, 20, 20), new THREE.MeshStandardMaterial({ color: 0xe5a93b, emissive: 0xe5a93b, emissiveIntensity: 0.35, transparent: true, opacity: 0.72 }));
+            lobe.scale.set(0.85, 1.25, 0.85);
+            lobe.position.set(lp[0]*1.05, lp[1]*1.05, lp[2]*1.05);
+            group.add(lobe);
+          });
+        } else if (state.activeEngine === 'physics') {
+          const grid = new THREE.GridHelper(4, 8, 0x2fb5a7, 0x27272a);
+          grid.position.y = -0.8;
+          group.add(grid);
+          const rad = state.physicsParams.angle * Math.PI / 180;
+          const len = (state.physicsParams.force / 100) * 2.0 + 0.5;
+          const vecDir = new THREE.Vector3(Math.cos(rad), Math.sin(rad), 0).normalize();
+          group.add(new THREE.ArrowHelper(vecDir, new THREE.Vector3(-0.8, -0.8, 0), len, 0x2fb5a7, 0.25, 0.14));
+          group.add(new THREE.ArrowHelper(new THREE.Vector3(1,0,0), new THREE.Vector3(-0.8, -0.8, 0), len*Math.cos(rad), 0x38bdf8, 0.18, 0.1));
+          group.add(new THREE.ArrowHelper(new THREE.Vector3(0,1,0), new THREE.Vector3(-0.8, -0.8, 0), len*Math.sin(rad), 0xe5a93b, 0.18, 0.1));
+        } else {
+          const cone = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.2, 32, 1, true), new THREE.MeshStandardMaterial({ color: 0x2fb5a7, side: THREE.DoubleSide, transparent: true, opacity: 0.55 }));
+          group.add(cone);
+          const plane = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), new THREE.MeshStandardMaterial({ color: 0xe5a93b, side: THREE.DoubleSide, transparent: true, opacity: 0.45 }));
+          plane.rotation.x = Math.PI / 2 - (state.mathParams.sliceAngle * Math.PI / 180);
+          group.add(plane);
+        }
+
+        let dragging = false, px = 0, py = 0;
+        const dom = renderer.domElement;
+        dom.addEventListener('pointerdown', e => { dragging = true; px = e.clientX; py = e.clientY; });
+        window.addEventListener('pointerup', () => { dragging = false; });
+        dom.addEventListener('pointermove', e => {
+          if (!dragging) return;
+          group.rotation.y += (e.clientX - px) * 0.01;
+          group.rotation.x += (e.clientY - py) * 0.01;
+          px = e.clientX; py = e.clientY;
+        });
+
+        function animate() {
+          threeState.animId = requestAnimationFrame(animate);
+          if (!dragging) group.rotation.y += 0.004;
+          renderer.render(scene, camera);
+        }
+        animate();
+      } catch (err) {
+        host.innerHTML = `<div class="h-full flex items-center justify-center text-[12px] text-mut p-4 text-center">WebGL unavailable in this browser. Concept summary is shown below.</div>`;
+      }
+    }
+
+    // ===================== 9. FSRS FLASHCARDS =====================
+    let cardFilter = 'all', cardIdx = 0, cardFlipped = false;
+    function renderFlashcards(container) {
+      const list = cardFilter === 'due' ? state.cards.filter(c => c.due <= Date.now()) : (cardFilter === 'weak' ? state.cards.filter(c => c.redZone) : state.cards);
+      if (cardIdx >= list.length) cardIdx = 0;
+      const card = list[cardIdx];
+
+      container.innerHTML = `
+        <div class="space-y-4 max-w-2xl">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-[18px] font-medium text-pri">Spaced-repetition deck</h2>
+              <p class="text-[12px] text-mut mt-0.5">FSRS scheduling from your definitions, formulas, and missed questions</p>
+            </div>
+            <div class="inline-flex p-1 rounded-lg surface-raised border border-hair gap-1 text-[12px]">
+              <button onclick="cardFilter='all';cardIdx=0;renderStudyStage()" class="h-7 px-2.5 rounded-md font-medium ${cardFilter==='all'?'surface-card text-pri':'text-sec'}">All (${state.cards.length})</button>
+              <button onclick="cardFilter='weak';cardIdx=0;renderStudyStage()" class="h-7 px-2.5 rounded-md font-medium ${cardFilter==='weak'?'surface-card text-pri':'text-sec'}">Weak spots</button>
+              <button onclick="cardFilter='due';cardIdx=0;renderStudyStage()" class="h-7 px-2.5 rounded-md font-medium ${cardFilter==='due'?'surface-card text-pri':'text-sec'}">Due now</button>
+            </div>
+          </div>
+
+          ${!card ? `
+            <div class="p-8 rounded-xl surface-card border border-dashed border-strong text-center space-y-2">
+              <div class="text-[14px] font-medium text-pri">No cards in this queue</div>
+              <p class="text-[13px] text-sec">Flashcards are generated automatically from uploaded definitions, formulas, and missed quiz items.</p>
+            </div>
+          ` : `
+            <div onclick="cardFlipped=!cardFlipped;renderStudyStage()" class="cursor-pointer p-6 min-h-[220px] rounded-xl surface-card border ${card.redZone ? 'border-[var(--danger)]' : 'border-strong'} flex flex-col justify-between transition">
+              <div class="flex items-center justify-between text-[12px] text-mut">
+                <span>${escapeHtml(card.subtopic)} · <span class="font-mono tabular">${cardIdx + 1}/${list.length}</span></span>
+                <span class="font-mono text-[11px]">${cardFlipped ? 'Answer' : 'Click to reveal'}</span>
+              </div>
+              <div class="text-center text-[16px] font-medium text-pri py-6 leading-relaxed">
+                ${cardFlipped ? renderMath(card.back) : renderMath(card.front)}
+              </div>
+              <div class="text-[12px] text-center text-mut font-mono">${cardFlipped && card.trick ? escapeHtml(card.trick) : ''}</div>
+            </div>
+
+            <div class="grid grid-cols-4 gap-2">
+              <button onclick="rateCard('${card.id}', 1)" class="py-2.5 rounded-lg bg-dan-soft text-[12px] font-medium hover:opacity-90 transition">Again<span class="block font-mono text-[10px] opacity-75">1m</span></button>
+              <button onclick="rateCard('${card.id}', 2)" class="py-2.5 rounded-lg bg-warn-soft text-[12px] font-medium hover:opacity-90 transition">Hard<span class="block font-mono text-[10px] opacity-75">12h</span></button>
+              <button onclick="rateCard('${card.id}', 3)" class="py-2.5 rounded-lg bg-acc-soft text-[12px] font-medium hover:opacity-90 transition">Good<span class="block font-mono text-[10px] opacity-75">2d</span></button>
+              <button onclick="rateCard('${card.id}', 4)" class="py-2.5 rounded-lg bg-pos-soft text-[12px] font-medium hover:opacity-90 transition">Easy<span class="block font-mono text-[10px] opacity-75">5d</span></button>
+            </div>
+          `}
+        </div>`;
+    }
+
+    function rateCard(id, rating) {
+      const c = state.cards.find(x => x.id === id);
+      if (c) {
+        c.reps += 1;
+        const mult = rating === 1 ? 0.001 : rating === 2 ? 0.5 : rating === 3 ? 2 : 5;
+        c.stability = Math.max(0.5, c.stability * (rating === 1 ? 0.5 : 1.6));
+        c.due = Date.now() + mult * 86400000;
+        if (rating >= 3 && c.reps >= 2) c.redZone = false;
+        state.xp += 5;
+        if (c.reps % 5 === 0 && state.hearts < 5) { state.hearts += 1; showToast('Restored 1 heart from review streak.'); }
+      }
+      cardFlipped = false; cardIdx += 1;
+      saveState(); renderHeaderAndSidebar(); renderStudyStage();
+    }
+
+    function openReviewSession() { cardFilter = 'due'; setMainView('study'); setStudyTab('cards'); }
+
+    // ===================== 10. STUDY SHEET & TUTOR ANSWERS =====================
+    function renderStudySheet(container, chap) {
+      container.innerHTML = `
+        <div class="space-y-5 max-w-2xl">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-[18px] font-medium text-pri">${escapeHtml(chap.title)}</h2>
+              <p class="text-[12px] text-mut mt-0.5">${chap.notes.length} indexed sections · Page-cited summary</p>
+            </div>
+            <button onclick="window.print()" class="h-8 px-3 rounded-lg btn-secondary text-[12px] font-medium inline-flex items-center gap-1.5">${ICONS.print} Print / PDF</button>
+          </div>
+
+          ${chap.formulas && chap.formulas.length ? `
+            <div class="p-4 rounded-xl surface-card border border-hair space-y-2">
+              <div class="text-[12px] font-medium text-sec">Extracted formulas and key values</div>
+              <ul class="space-y-1.5 text-[13px] text-pri">
+                ${chap.formulas.map(f => `<li class="flex items-baseline justify-between gap-3"><span>${renderMath(f.text)}</span><span class="font-mono text-[11px] text-mut shrink-0">p. ${f.page}</span></li>`).join('')}
+              </ul>
+            </div>` : ''}
+
+          <div class="space-y-3">
+            ${chap.notes.map(n => `
+              <article class="p-4 rounded-xl surface-card border border-hair space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <h3 class="text-[14px] font-medium text-pri">${escapeHtml(n.heading)}</h3>
+                  <span class="px-1.5 py-0.5 rounded surface-raised font-mono text-[11px] text-mut">p. ${n.page}</span>
+                </div>
+                <p class="text-[13px] text-sec leading-relaxed">${renderMath(n.body)}</p>
+              </article>
+            `).join('')}
+          </div>
+        </div>`;
+    }
+
+    function renderTutorAnswers(container, chap) {
+      const answers = chap.tutorAnswers || [];
+      container.innerHTML = `
+        <div class="space-y-5 max-w-2xl">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-[18px] font-medium text-pri">Tutor answers</h2>
+              <p class="text-[12px] text-mut mt-0.5">Structured exam answers synthesized strictly from your uploaded notes</p>
+            </div>
+            <button onclick="window.print()" class="h-8 px-3 rounded-lg btn-secondary text-[12px] font-medium inline-flex items-center gap-1.5">${ICONS.print} Print</button>
+          </div>
+
+          ${answers.length === 0 ? `
+            <div class="p-6 rounded-xl surface-card border border-dashed border-strong text-center text-[13px] text-sec">
+              Ask for "5 mark answers", "3 mark questions", or "make a cheat sheet" in the prompt bar below.
+            </div>
+          ` : answers.map(a => `
+            <article class="p-4 rounded-xl surface-card border border-hair space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-2 py-0.5 rounded bg-acc-soft text-[11px] font-medium">${escapeHtml(a.marks)}</span>
+                <span class="text-[11px] font-mono text-mut">${escapeHtml(a.citation)}</span>
+              </div>
+              <h3 class="text-[14px] font-medium text-pri">${escapeHtml(a.prompt)}</h3>
+              <ul class="list-disc pl-5 space-y-1.5 text-[13px] text-sec leading-relaxed">
+                ${a.points.map(p => `<li>${renderMath(p)}</li>`).join('')}
+              </ul>
+              ${a.trick ? `<div class="p-3 rounded-lg surface-raised text-[12px] text-sec">${escapeHtml(a.trick)}</div>` : ''}
+            </article>
+          `).join('')}
+        </div>`;
+    }
+
+    // ===================== 11. PROGRESS & WEAKNESS DIAGNOSTIC =====================
+    function renderProgressView() {
+      const container = document.getElementById('view-progress');
+      const chap = state.activeChapterId ? state.chapters[state.activeChapterId] : null;
+      const chapList = Object.values(state.chapters);
+      const avgMastery = chapList.length ? Math.round(chapList.reduce((a, c) => a + c.masteryScore, 0) / chapList.length) : 0;
+      const dueCount = state.cards.filter(c => c.due <= Date.now()).length;
+      const subEntries = chap ? Object.entries(chap.subtopics || {}) : [];
+
+      container.innerHTML = `
+        <div class="max-w-4xl mx-auto space-y-6 fade-up">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-[22px] font-medium tracking-[-0.02em] text-pri">Progress and diagnostics</h2>
+              <p class="text-[13px] text-sec mt-0.5">Mastery breakdown and accuracy trend across your quiz attempts</p>
+            </div>
+            <button onclick="setMainView('home')" class="h-8 px-3.5 rounded-lg btn-secondary text-[12px] font-medium">Back to home</button>
+          </div>
+
+          <!-- 3 Compact Stat Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="p-4 rounded-xl surface-card border border-hair">
+              <div class="text-[12px] text-mut">Chapters indexed</div>
+              <div class="text-[28px] font-medium tabular text-pri mt-1 leading-none">${chapList.length}</div>
+            </div>
+            <div class="p-4 rounded-xl surface-card border border-hair">
+              <div class="text-[12px] text-mut">Average mastery</div>
+              <div class="text-[28px] font-medium tabular text-pri mt-1 leading-none">${avgMastery}%</div>
+            </div>
+            <div class="p-4 rounded-xl surface-card border border-hair">
+              <div class="text-[12px] text-mut">Cards due today</div>
+              <div class="text-[28px] font-medium tabular text-pri mt-1 leading-none">${dueCount}</div>
+            </div>
+          </div>
+
+          ${subEntries.length === 0 ? `
+            <div class="p-8 rounded-xl surface-card border border-dashed border-strong text-center text-[13px] text-sec">
+              No diagnostic data yet. Upload a chapter and complete a quiz to populate your subtopic breakdown.
+            </div>
+          ` : `
+            <div class="space-y-3">
+              <h3 class="text-[14px] font-medium text-pri">Subtopic diagnostics (${escapeHtml(chap.title)})</h3>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                ${subEntries.map(([name, s]) => {
+                  const acc = s.attempts ? Math.round((s.correct / s.attempts) * 100) : 0;
+                  const weakIdx = s.attempts ? (0.6 * (1 - acc/100) + 0.2 * Math.min(1, s.retries/5) + 0.2 * Math.min(1, s.avgTimeMs/20000)).toFixed(2) : '--';
+                  const isRed = acc < 70 && s.attempts >= 5;
+                  const isAmber = s.attempts > 0 && acc >= 70 && acc < 85;
+                  const statusLabel = s.attempts === 0 ? 'Untested' : (isRed ? 'Weak spot' : (isAmber ? 'Review' : 'Mastered'));
+                  const statusCls = s.attempts === 0 ? 'surface-raised text-mut' : (isRed ? 'bg-dan-soft' : (isAmber ? 'bg-warn-soft' : 'bg-pos-soft'));
+                  return `
+                    <div class="p-4 rounded-xl surface-card border border-hair space-y-2.5">
+                      <div class="flex items-center justify-between">
+                        <span class="px-2 py-0.5 rounded text-[11px] font-medium ${statusCls}">${statusLabel}</span>
+                        <span class="font-mono text-[12px] tabular text-pri">${s.attempts ? acc + '%' : '--'}</span>
+                      </div>
+                      <div class="text-[14px] font-medium text-pri">${escapeHtml(name)}</div>
+                      <div class="text-[11px] font-mono tabular text-mut">Index ${weakIdx} · ${s.attempts} attempts</div>
+                      ${isRed ? `<button onclick="startQuiz('${chap.id}', 2, true)" class="w-full h-8 rounded-lg bg-dan-soft text-[12px] font-medium hover:opacity-90">Start 5-question drill</button>` : ''}
+                    </div>`;
+                }).join('')}
+              </div>
+            </div>
+          `}
+
+          ${state.attempts.length > 0 ? `
+            <div class="p-5 rounded-xl surface-card border border-hair space-y-3">
+              <div class="text-[14px] font-medium text-pri">Quiz score trend</div>
+              <div class="relative h-64"><canvas id="progress-chart"></canvas></div>
+            </div>
+          ` : ''}
+        </div>`;
+
+      const ctx = document.getElementById('progress-chart');
+      if (ctx && typeof Chart !== 'undefined' && state.attempts.length > 0) {
+        const isDark = state.theme === 'dark';
+        const gridColor = isDark ? 'rgba(237,237,237,0.07)' : 'rgba(28,25,23,0.08)';
+        const tickColor = isDark ? '#78787F' : '#78716C';
+        new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: state.attempts.slice().reverse().map(a => a.date),
+            datasets: [{
+              label: 'Score %',
+              data: state.attempts.slice().reverse().map(a => a.score),
+              borderColor: isDark ? '#2FB5A7' : '#0F766E',
+              backgroundColor: isDark ? 'rgba(47,181,167,0.10)' : 'rgba(15,118,110,0.08)',
+              borderWidth: 2,
+              pointRadius: 3,
+              fill: true,
+              tension: 0.3
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: tickColor, font: { family: 'JetBrains Mono', size: 11 } } },
+              y: { min: 0, max: 100, grid: { color: gridColor }, ticks: { color: tickColor, font: { family: 'JetBrains Mono', size: 11 } } }
+            }
+          }
+        });
+      }
+    }
+
+    // ===================== 12. ADAPTIVE STUDY PLANNER =====================
+    function renderPlannerView() {
+      const container = document.getElementById('view-planner');
+      const chaps = Object.values(state.chapters);
+      const dueCount = state.cards.filter(c => c.due <= Date.now()).length;
+
+      if (!state.profile.examDate || chaps.length === 0) {
+        container.innerHTML = `
+          <div class="max-w-xl mx-auto mt-6 p-8 rounded-xl surface-card border border-dashed border-strong text-center space-y-3 fade-up">
+            <h2 class="text-[16px] font-medium text-pri">Study planner needs an exam date and notes</h2>
+            <p class="text-[13px] text-sec">Set your target exam date in Setup and upload at least one chapter so the schedule can prioritize your lowest-mastery topics.</p>
+            <div class="flex justify-center gap-2 pt-1">
+              <button onclick="openOnboarding()" class="h-9 px-4 rounded-lg btn-primary text-[13px] font-medium">Set exam date</button>
+              <button onclick="openPasteNotesModal()" class="h-9 px-4 rounded-lg btn-secondary text-[13px] font-medium">Add notes</button>
+            </div>
+          </div>`;
+        return;
+      }
+
+      const days = Math.max(1, Math.ceil((new Date(state.profile.examDate) - new Date()) / 86400000));
+      const sortedChaps = chaps.slice().sort((a, b) => a.masteryScore - b.masteryScore);
+      const planDays = [];
+      const showCount = Math.min(days, 7);
+
+      for (let i = 0; i < showCount; i++) {
+        const d = new Date(Date.now() + i * 86400000);
+        const label = i === 0 ? 'Today' : (i === 1 ? 'Tomorrow' : d.toLocaleDateString('en-IN', { weekday: 'short', month: 'short', day: 'numeric' }));
+        const targetChap = sortedChaps[i % sortedChaps.length];
+        const remainingDays = days - i;
+        const tasks = [];
+        tasks.push(i === 0 ? `Clear ${dueCount} due FSRS flashcards` : `Clear daily FSRS review queue`);
+        if (remainingDays <= 10) {
+          tasks.push(`${targetChap.title}: Level 5 Boss Fight and cheat-sheet review`);
+        } else {
+          tasks.push(`${targetChap.title} (${targetChap.masteryScore}% mastery): Complete Level ${targetChap.levelUnlocked} quiz`);
+        }
+        if ((i + 1) % 7 === 0) tasks.push(`Full timed mock test (${state.profile.exam})`);
+        planDays.push({ label, tasks });
+      }
+
+      container.innerHTML = `
+        <div class="max-w-3xl mx-auto space-y-5 fade-up">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-[22px] font-medium tracking-[-0.02em] text-pri">Study planner — ${escapeHtml(state.profile.exam)}</h2>
+              <p class="text-[13px] text-sec mt-0.5"><span class="font-mono tabular">${days}</span> days remaining · Prioritizing ${escapeHtml(sortedChaps[0].title)} (${sortedChaps[0].masteryScore}%)</p>
+            </div>
+            <button onclick="renderPlannerView();showToast('Schedule recalculated from current mastery.')" class="h-8 px-3.5 rounded-lg btn-secondary text-[12px] font-medium inline-flex items-center gap-1.5">${ICONS.refresh} Recalculate</button>
+          </div>
+
+          <div class="rounded-xl surface-card border border-hair divide-y divide-[var(--border-hairline)] overflow-hidden">
+            ${planDays.map(d => `
+              <div class="p-4 space-y-2">
+                <div class="text-[12px] font-medium text-acc">${d.label}</div>
+                <ul class="space-y-1.5 text-[13px] text-pri">
+                  ${d.tasks.map(t => `<li class="flex items-center gap-2.5"><input type="checkbox" class="accent-[var(--accent)]" /><span>${escapeHtml(t)}</span></li>`).join('')}
+                </ul>
+              </div>
+            `).join('')}
+          </div>
+        </div>`;
+    }
+
+    // ===================== 13. AI TUTOR CHAT, VOICE MIC & INGESTION =====================
+    function renderTutorMessages() {
+      const box = document.getElementById('tutor-messages');
+      if (!box) return;
+      if (state.chatMessages.length === 0) {
+        box.innerHTML = `<div class="p-4 rounded-xl border border-dashed border-hair text-[12px] text-mut text-center leading-relaxed">Ask questions about your uploaded notes, or request 3-mark and 5-mark exam answers below.</div>`;
+        return;
+      }
+      box.innerHTML = state.chatMessages.map(m => `
+        <div class="flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}">
+          <div class="max-w-[88%] px-3.5 py-2.5 rounded-xl text-[13px] leading-relaxed ${m.role === 'user' ? 'bg-acc font-medium' : 'surface-card border border-hair text-pri'}">
+            <div>${renderMath(m.text)}</div>
+            ${m.citation ? `<div class="mt-1.5 text-[10px] font-mono ${m.role === 'user' ? 'opacity-75' : 'text-mut'}">Source: ${escapeHtml(m.citation)}</div>` : ''}
+          </div>
+        </div>
+      `).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function toggleSocraticMode() {
+      state.socratic = !state.socratic;
+      saveState();
+      document.getElementById('socratic-btn').textContent = state.socratic ? 'Socratic: On' : 'Socratic: Off';
+      showToast(state.socratic ? 'Socratic mode enabled: hints first' : 'Direct explanation mode enabled');
+    }
+
+    let pendingUpload = null;
+    function toggleAttachMenu() { document.getElementById('attach-menu').classList.toggle('hidden'); }
+    function triggerFileInput(accept) {
+      document.getElementById('attach-menu').classList.add('hidden');
+      const inp = document.getElementById('hidden-file-input');
+      inp.accept = accept;
+      inp.click();
+    }
+    function clearPendingFile() {
+      pendingUpload = null;
+      document.getElementById('pending-file-chip').classList.add('hidden');
+    }
+
+    async function handleFileUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      document.getElementById('pending-file-name').textContent = file.name;
+      document.getElementById('pending-file-chip').classList.remove('hidden');
+      const pageChunks = [];
+
+      try {
+        if (file.name.endsWith('.pdf') && typeof pdfjsLib !== 'undefined') {
+          const buf = await file.arrayBuffer();
+          const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+          const limit = Math.min(pdf.numPages, 30);
+          for (let i = 1; i <= limit; i++) {
+            const page = await pdf.getPage(i);
+            const tc = await page.getTextContent();
+            const txt = tc.items.map(it => it.str).join(' ').trim();
+            if (txt) pageChunks.push({ page: i, text: txt });
+          }
+        } else if (file.name.endsWith('.pptx') && typeof JSZip !== 'undefined') {
+          const zip = await JSZip.loadAsync(await file.arrayBuffer());
+          const slides = Object.keys(zip.files).filter(k => k.startsWith('ppt/slides/slide') && k.endsWith('.xml')).sort();
+          for (let i = 0; i < slides.length; i++) {
+            const xml = await zip.files[slides[i]].async('text');
+            const txt = xml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+            if (txt) pageChunks.push({ page: i + 1, text: txt });
+          }
+        } else if (file.type.startsWith('image/')) {
+          openPasteNotesModal(file.name.replace(/\.[^.]+$/, ''), 'Image detected. Paste or dictate the key text or formulas from your photo to index it:');
+          clearPendingFile();
+          return;
+        } else {
+          const txt = await file.text();
+          txt.split(/\n\s*\n/).forEach((blk, i) => {
+            if (blk.trim()) pageChunks.push({ page: i + 1, text: blk.trim() });
+          });
+        }
+      } catch (err) {
+        showToast('Could not parse file cleanly. Try pasting the text.');
+      }
+
+      if (pageChunks.length === 0) {
+        pageChunks.push({ page: 1, text: `Uploaded ${file.name} (${Math.round(file.size/1024)} KB).` });
+      }
+      pendingUpload = { name: file.name.replace(/\.[^.]+$/, ''), pageChunks };
+      showToast(`Parsed ${pageChunks.length} sections from ${file.name}. Press Send to index.`);
+    }
+
+    function searchChapterChunks(chap, query) {
+      if (!chap || !chap.notes) return [];
+      const terms = query.toLowerCase().split(/\W+/).filter(w => w.length > 3 && !['give','write','make','mark','marks','answers','answer','cheat','sheet','explain','what','with'].includes(w));
+      if (terms.length === 0) return chap.notes.slice(0, 3);
+      const scored = chap.notes.map(n => {
+        const hay = (n.heading + ' ' + n.fullText).toLowerCase();
+        const hits = terms.reduce((acc, t) => acc + (hay.includes(t) ? 1 : 0), 0);
+        return { n, hits };
+      }).filter(x => x.hits > 0).sort((a, b) => b.hits - a.hits);
+      return scored.length ? scored.slice(0, 3).map(x => x.n) : [];
+    }
+
+    function handlePromptSubmit() {
+      const inp = document.getElementById('prompt-input');
+      const text = inp.value.trim();
+      if (!text && !pendingUpload) return;
+      inp.value = '';
+
+      if (pendingUpload && !text) {
+        const chap = analyzeNotesIntoChapter(pendingUpload.name, '', pendingUpload.pageChunks);
+        clearPendingFile();
+        saveState(); renderHeaderAndSidebar();
+        setMainView('study'); setStudyTab('quiz');
+        showToast(`Indexed "${chap.title}" with ${chap.questions.length} questions.`);
+        return;
+      }
+
+      if (pendingUpload) {
+        analyzeNotesIntoChapter(pendingUpload.name, '', pendingUpload.pageChunks);
+        clearPendingFile();
+      }
+
+      const chap = state.activeChapterId ? state.chapters[state.activeChapterId] : null;
+      state.chatMessages.push({ role: 'user', text });
+      const lower = text.toLowerCase();
+
+      if (lower.includes('3d') || lower.includes('nh3') || lower.includes('h2o') || lower.includes('ch4') || lower.includes('sf6')) {
+        if (lower.includes('h2o')) state.selectedMolecule = 'H2O';
+        else if (lower.includes('ch4')) state.selectedMolecule = 'CH4';
+        else if (lower.includes('sf6')) state.selectedMolecule = 'SF6';
+        else state.selectedMolecule = 'NH3';
+        state.activeEngine = 'molecule';
+        state.chatMessages.push({ role: 'tutor', text: `Loaded **${state.selectedMolecule}** in the 3D Visual Lab.`, citation: '3D Lab' });
+        saveState(); setMainView('study'); setStudyTab('3d');
+        return;
+      }
+
+      if (!chap) {
+        state.chatMessages.push({ role: 'tutor', text: `**Not in your notes.** No chapter has been uploaded yet. Use the + button to upload a PDF, slide deck, or paste notes first.`, citation: 'No notes uploaded' });
+        saveState(); setMainView('study');
+        return;
+      }
+
+      const matched = searchChapterChunks(chap, text);
+      if (lower.includes('5 mark') || lower.includes('3 mark') || lower.includes('cheat sheet') || lower.includes('answer')) {
+        const marks = lower.includes('5 mark') ? '5 Marks' : (lower.includes('3 mark') ? '3 Marks' : 'Cheat Sheet');
+        if (matched.length === 0) {
+          state.chatMessages.push({ role: 'tutor', text: `**Not in your notes.** No matching points were found for "${text}" in **${chap.title}**.`, citation: 'Grounded check' });
+          saveState(); setMainView('study');
+          return;
+        }
+        const points = matched.map(m => `${m.heading} (p. ${m.page}): ${m.body}`);
+        const pages = matched.map(m => `p. ${m.page}`).join(', ');
+        chap.tutorAnswers.unshift({
+          id: 'ta_' + Date.now(), prompt: text, marks, citation: `${pages} · ${chap.title}`,
+          points,
+          trick: chap.formulas && chap.formulas[0] ? `Key formula: ${chap.formulas[0].text}` : `Cited directly from ${pages} of your notes.`
+        });
+        state.chatMessages.push({ role: 'tutor', text: `Created a structured **${marks}** answer in Tutor Answers using ${pages} of your notes.`, citation: pages });
+        saveState(); setMainView('study'); setStudyTab('tutorAnswers');
+        return;
+      }
+
+      if (matched.length > 0) {
+        state.chatMessages.push({ role: 'tutor', text: `From **${matched[0].heading}** (p. ${matched[0].page}): ${matched[0].body}`, citation: `p. ${matched[0].page}` });
+      } else {
+        state.chatMessages.push({ role: 'tutor', text: `**Not in your notes.** "${text}" was not found in **${chap.title}**. Upload the relevant pages or ask about an indexed heading.`, citation: 'Grounded check' });
+      }
+      saveState(); setMainView('study');
+    }
+
+    // Voice Microphone
+    let recognition = null, listening = false;
+    function toggleVoiceMic() {
+      const btn = document.getElementById('mic-btn');
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { showToast('Voice input requires Chrome or Edge speech support.'); return; }
+      if (listening && recognition) { recognition.stop(); return; }
+      recognition = new SR();
+      recognition.lang = 'en-IN';
+      recognition.interimResults = true;
+      listening = true;
+      btn.classList.add('mic-listening');
+      recognition.onresult = e => {
+        const transcript = Array.from(e.results).map(r => r[0].transcript).join('');
+        document.getElementById('prompt-input').value = transcript;
+      };
+      recognition.onend = () => { listening = false; btn.classList.remove('mic-listening'); };
+      recognition.onerror = () => { listening = false; btn.classList.remove('mic-listening'); showToast('Microphone unavailable.'); };
+      recognition.start();
+    }
+
+    // ===================== 14. MODALS =====================
+    function openModal(html) {
+      document.getElementById('modal-box').innerHTML = html;
+      document.getElementById('modal-overlay').classList.remove('hidden');
+    }
+    function closeModal() { document.getElementById('modal-overlay').classList.add('hidden'); }
+
+    function openOnboarding() {
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-[16px] font-medium text-pri">Study profile and exam setup</h3>
+            <button onclick="closeModal()" class="w-7 h-7 rounded-md btn-ghost flex items-center justify-center" aria-label="Close">${ICONS.close}</button>
+          </div>
+          <div class="space-y-3 text-[13px]">
+            <label class="block space-y-1.5">
+              <span class="text-sec font-medium">Target exam</span>
+              <input id="ob-exam" type="text" placeholder="e.g. 1st PUC, KCET, JEE Main, NEET" value="${escapeHtml(state.profile.exam)}" class="w-full h-9 px-3 rounded-lg surface-raised border border-hair text-pri focus:outline-none focus:border-strong" />
+            </label>
+            <label class="block space-y-1.5">
+              <span class="text-sec font-medium">Exam date</span>
+              <input id="ob-date" type="date" value="${state.profile.examDate}" class="w-full h-9 px-3 rounded-lg surface-raised border border-hair text-pri focus:outline-none focus:border-strong" />
+            </label>
+            <label class="block space-y-1.5">
+              <span class="text-sec font-medium">Daily pace</span>
+              <select id="ob-goal" class="w-full h-9 px-3 rounded-lg surface-raised border border-hair text-pri focus:outline-none focus:border-strong">
+                <option ${state.profile.dailyGoal==='Casual'?'selected':''}>Casual</option>
+                <option ${state.profile.dailyGoal==='Regular'?'selected':''}>Regular</option>
+                <option ${state.profile.dailyGoal==='Serious'?'selected':''}>Serious</option>
+              </select>
+            </label>
+          </div>
+          <div class="flex items-center justify-between pt-3 border-t border-hair">
+            <button onclick="resetAllData()" class="text-[12px] text-[var(--danger)] hover:underline font-medium">Reset workspace</button>
+            <div class="flex gap-2">
+              <button onclick="closeModal()" class="h-9 px-3.5 rounded-lg btn-secondary text-[13px] font-medium">Cancel</button>
+              <button onclick="saveOnboarding()" class="h-9 px-4 rounded-lg btn-primary text-[13px] font-medium">Save profile</button>
+            </div>
+          </div>
+        </div>`);
+    }
+
+    function saveOnboarding() {
+      state.profile.exam = document.getElementById('ob-exam').value.trim();
+      state.profile.examDate = document.getElementById('ob-date').value;
+      state.profile.dailyGoal = document.getElementById('ob-goal').value;
+      state.profile.onboarded = true;
+      saveState(); renderHeaderAndSidebar(); closeModal();
+      if (state.activeView === 'planner') renderPlannerView();
+      showToast('Study profile saved.');
+    }
+
+    function resetAllData() {
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+      state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      quizSession = null;
+      closeModal(); applyTheme(); renderHeaderAndSidebar(); setMainView('home');
+      showToast('Workspace reset to fresh state.');
+    }
+
+    function openPasteNotesModal(prefillTitle = '', helperText = '') {
+      document.getElementById('attach-menu').classList.add('hidden');
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-[16px] font-medium text-pri">Add study notes</h3>
+            <button onclick="closeModal()" class="w-7 h-7 rounded-md btn-ghost flex items-center justify-center" aria-label="Close">${ICONS.close}</button>
+          </div>
+          ${helperText ? `<p class="text-[12px] text-sec">${escapeHtml(helperText)}</p>` : ''}
+          <div class="space-y-3 text-[13px]">
+            <input id="paste-title" type="text" value="${escapeHtml(prefillTitle)}" placeholder="Chapter title (e.g. Chemical Bonding)" class="w-full h-9 px-3 rounded-lg surface-raised border border-hair text-pri focus:outline-none focus:border-strong" />
+            <textarea id="paste-body" rows="8" placeholder="Paste textbook paragraphs, definitions, or formulas..." class="w-full p-3 rounded-lg surface-raised border border-hair text-pri focus:outline-none focus:border-strong leading-relaxed"></textarea>
+          </div>
+          <div class="flex items-center justify-between pt-2">
+            <button onclick="closeModal(); triggerFileInput('.pdf,.pptx,.txt,.md')" class="text-[12px] text-sec hover:text-pri font-medium">Upload a file instead</button>
+            <div class="flex gap-2">
+              <button onclick="closeModal()" class="h-9 px-3.5 rounded-lg btn-secondary text-[13px] font-medium">Cancel</button>
+              <button onclick="submitPastedNotes()" class="h-9 px-4 rounded-lg btn-primary text-[13px] font-medium">Analyze notes</button>
+            </div>
+          </div>
+        </div>`);
+    }
+
+    function submitPastedNotes() {
+      const title = document.getElementById('paste-title').value.trim() || 'Uploaded Notes';
+      const body = document.getElementById('paste-body').value.trim();
+      if (!body) { showToast('Paste some notes first.'); return; }
+      const pageChunks = body.split(/\n\s*\n/).map((txt, i) => ({ page: i + 1, text: txt.trim() })).filter(p => p.text);
+      pendingUpload = { name: title, pageChunks };
+      closeModal();
+      handlePromptSubmit();
+    }
+
+    function reportItem(id, type) {
+      state.flaggedItems.push({ id, type, at: Date.now() });
+      saveState();
+      showToast('Flagged for review.');
+    }
+
+    function quickAction(type) {
+      if (type === '3d') { setMainView('study'); setStudyTab('3d'); }
+    }
+
+    // Close attach menu when clicking outside
+    document.addEventListener('click', e => {
+      const menu = document.getElementById('attach-menu');
+      if (menu && !menu.classList.contains('hidden')) {
+        const inside = e.target.closest('#attach-menu') || e.target.closest('[aria-label="Attach notes"]');
+        if (!inside) menu.classList.add('hidden');
+      }
+    });
+
+    document.addEventListener('keydown', e => {
+      if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA' || document.activeElement.tagName === 'SELECT') return;
+      if (e.key === 'Escape') { closeModal(); return; }
+      if (e.key.toLowerCase() === 'n' && !e.metaKey && !e.ctrlKey && document.getElementById('modal-overlay').classList.contains('hidden')) {
+        e.preventDefault();
+        openPasteNotesModal();
+        return;
+      }
+      if (state.activeView === 'study' && state.activeStudyTab === 'quiz' && quizSession) {
+        if (['1','2','3','4'].includes(e.key)) submitMcqAnswer(Number(e.key) - 1);
+        else if (e.key.toLowerCase() === 'h') showQuizHint();
+        else if (e.key === 'Enter' && quizSession.answered) nextQuestion();
+      }
+    });
+
+    window.addEventListener('load', () => {
+      applyTheme();
+      renderHeaderAndSidebar();
+      setMainView(state.activeView || 'home');
+    });
+  </script>
+</body>
+</html>
