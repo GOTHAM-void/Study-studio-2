@@ -606,6 +606,9 @@
       flaggedItems: []
     };
 
+    if (typeof pdfjsLib !== 'undefined' && pdfjsLib.GlobalWorkerOptions) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
     let state = loadState();
     function loadState() {
       try {
@@ -642,6 +645,65 @@
     };
 
     // ===================== 2. REAL CONTENT ANALYZER =====================
+    const STOP_WORDS = new Set(['the','and','for','with','that','this','from','are','was','were','have','has','had','not','but','you','your','they','their','our','can','will','must','into','such','also','only','very','most','some','many','used','play','role','key','life','daily','term','terms','familiar','known','called','means','defined','refers','stands','form','abbreviated','whereas','while','which','about','what','when','where','how','why']);
+    const FILLER_SENTENCE_RE = /^(?:you must be familiar|let us|in our daily life|we shall|in this unit|in this chapter|as you know|have you ever)|\bplay a key role\b/i;
+    const SCI_DISTRACTOR_WORDS = ['saturated','unsaturated','aromatic','aliphatic','covalent','ionic','isomer','polymer','catalyst','oxidation','reduction','enthalpy','entropy','equilibrium','valency','hybridization'];
+
+    function capitalizeFirst(str) {
+      if (!str) return '';
+      return str.charAt(0).toUpperCase() + str.slice(1);
+    }
+
+    function cleanDefClause(str) {
+      return str
+        .replace(/^(?:the\s+)?(?:abbreviated\s+form\s+of|short\s+form\s+of|defined\s+as|known\s+as|a\s+type\s+of)\s+/i, '')
+        .replace(/[.;,]+$/, '')
+        .trim();
+    }
+
+    function extractDefinitionsFromSentence(sent, pageNum, subtopicName) {
+      const found = [];
+      // Split compound contrast clauses like "X ... whereas Y ..."
+      const clauses = sent.split(/\s+(?:whereas|while)\s+|\s*;\s*/i);
+      clauses.forEach(clause => {
+        const c = clause.trim();
+        if (c.length < 12) return;
+
+        // Pattern 1: "X stands for Y" / "X is the abbreviated form of Y"
+        const abbrMatch = c.match(/\b([A-Z][A-Za-z0-9\-]{1,12})\s+(?:stands\s+for|is\s+(?:the\s+)?abbreviated\s+form\s+of)\s+(.{6,}?)(?:\s+(?:used|which|that)\b|$)/i);
+        if (abbrMatch) {
+          const term = abbrMatch[1].trim();
+          const def = capitalizeFirst(cleanDefClause(abbrMatch[2]));
+          if (def.length >= 6) {
+            found.push({ page: pageNum, subtopic: subtopicName, kind: 'abbr', term, def, full: sent });
+            return;
+          }
+        }
+
+        // Pattern 2: "The term 'X' ... which means Y" or "X means Y"
+        const termMeans = c.match(/(?:the\s+term\s+['"]?([A-Za-z0-9\-\s]{2,28})['"]?[^.!?]{0,35}?(?:which\s+means|means|refers\s+to|is\s+defined\s+as))\s+(.{8,})/i);
+        if (termMeans) {
+          const term = termMeans[1].trim();
+          const def = capitalizeFirst(cleanDefClause(termMeans[2]));
+          if (def.length >= 8) {
+            found.push({ page: pageNum, subtopic: subtopicName, kind: 'def', term, def, full: sent });
+            return;
+          }
+        }
+
+        // Pattern 3: "X is defined as / refers to / means / : Y"
+        const defMatch = c.match(/^([A-Z][A-Za-z0-9\s\-()]{2,38}?)\s+(?:is\s+defined\s+as|refers\s+to|means|is\s+a\s+class\s+of|are\s+defined\s+as|is\s+the\s+process\s+of|:)\s+(.{10,})$/i);
+        if (defMatch) {
+          const term = defMatch[1].replace(/^the\s+/i, '').trim();
+          const def = capitalizeFirst(cleanDefClause(defMatch[2]));
+          if (term.split(/\s+/).length <= 5 && def.length >= 8) {
+            found.push({ page: pageNum, subtopic: subtopicName, kind: 'def', term, def, full: sent });
+          }
+        }
+      });
+      return found;
+    }
+
     function analyzeNotesIntoChapter(title, subject, pageChunks) {
       const chapId = 'chap_' + Date.now();
       const chunks = [];
@@ -650,25 +712,40 @@
       const keyStatements = [];
       const subtopics = {};
 
+      // Normalize: if a single chunk has many sentences, split into readable 4-sentence sections
+      const normalizedPages = [];
       pageChunks.forEach((p, idx) => {
         const pageNum = p.page || (idx + 1);
         const raw = (p.text || '').replace(/\s+/g, ' ').trim();
         if (!raw) return;
+        const sents = raw.split(/(?<=[.!?])\s+|\n+/).map(x => x.trim()).filter(Boolean);
+        if (pageChunks.length === 1 && sents.length > 5) {
+          for (let i = 0; i < sents.length; i += 4) {
+            normalizedPages.push({ page: pageNum, text: sents.slice(i, i + 4).join(' ') });
+          }
+        } else {
+          normalizedPages.push({ page: pageNum, text: raw });
+        }
+      });
 
-        const sentences = raw.split(/(?<=[.!?])\s+|\n+/).map(s => s.trim()).filter(s => s.length > 18);
-        const subtopicName = inferSubtopicHeading(sentences[0] || raw, pageNum);
+      normalizedPages.forEach((p, idx) => {
+        const pageNum = p.page || (idx + 1);
+        const raw = p.text;
+        const sentences = raw.split(/(?<=[.!?])\s+|\n+/).map(s => s.trim()).filter(s => s.length > 15);
+        const subtopicName = inferSubtopicHeading(sentences, pageNum, title);
         if (!subtopics[subtopicName]) {
           subtopics[subtopicName] = { attempts: 0, correct: 0, avgTimeMs: 10000, retries: 0, errorTypes: {} };
         }
 
         sentences.forEach(sent => {
-          if (/[=≈∝]|sin|cos|tan|\^|\/|\d+\s*[°%]/i.test(sent) && sent.length < 180) {
+          if (/[=≈∝]|\bsin\b|\bcos\b|\btan\b|\^|\d+\s*[°%]/i.test(sent) && sent.length < 180) {
             formulas.push({ page: pageNum, subtopic: subtopicName, text: sent });
           }
-          const defMatch = sent.match(/^([A-Z][A-Za-z0-9\s\-()]{2,42}?)\s+(?:is defined as|refers to|means|is the|are the|:)\s+(.{15,})$/i);
-          if (defMatch) {
-            definitions.push({ page: pageNum, subtopic: subtopicName, term: defMatch[1].trim(), def: defMatch[2].trim(), full: sent });
-          } else if (sent.length >= 30 && sent.length <= 240) {
+          const defs = extractDefinitionsFromSentence(sent, pageNum, subtopicName);
+          if (defs.length > 0) {
+            definitions.push(...defs);
+          }
+          if (sent.length >= 25 && sent.length <= 240 && !FILLER_SENTENCE_RE.test(sent)) {
             keyStatements.push({ page: pageNum, subtopic: subtopicName, text: sent });
           }
         });
@@ -677,12 +754,13 @@
           page: pageNum,
           heading: subtopicName,
           body: sentences.slice(0, 6).join(' ') || raw.slice(0, 500),
-          fullText: raw
+          fullText: raw,
+          sentences
         });
       });
 
       if (chunks.length === 0) {
-        chunks.push({ page: 1, heading: title, body: 'No readable text was extracted.', fullText: '' });
+        chunks.push({ page: 1, heading: title, body: 'No readable text was extracted.', fullText: '', sentences: [] });
       }
       if (Object.keys(subtopics).length === 0) {
         subtopics[title] = { attempts: 0, correct: 0, avgTimeMs: 10000, retries: 0, errorTypes: {} };
@@ -691,12 +769,16 @@
       const questions = buildQuestionsFromAnalysis(definitions, formulas, keyStatements, chunks);
 
       const newCards = [];
-      definitions.slice(0, 6).forEach((d, i) => {
+      const seenFronts = new Set();
+      definitions.slice(0, 8).forEach((d, i) => {
+        const front = d.kind === 'abbr' ? `What does ${d.term} stand for?` : `Define: ${d.term}`;
+        if (seenFronts.has(front)) return;
+        seenFronts.add(front);
         newCards.push({
           id: `card_${chapId}_${i}`,
           chapterId: chapId,
           subtopic: d.subtopic,
-          front: `Define: ${d.term}`,
+          front,
           back: d.def,
           trick: `Source: p. ${d.page}`,
           due: Date.now(),
@@ -708,13 +790,34 @@
           id: `fcard_${chapId}_${i}`,
           chapterId: chapId,
           subtopic: f.subtopic,
-          front: `Key formula or relation (${f.subtopic}, p. ${f.page})`,
+          front: `Key formula or value (${f.subtopic}, p. ${f.page})`,
           back: f.text,
           trick: `Verify units and symbols on p. ${f.page}`,
           due: Date.now(),
           stability: 1.0, difficulty: 4, reps: 0, lapses: 0, redZone: false
         });
       });
+      // Ensure chapters without formal definitions still get key-fact flashcards
+      if (newCards.length < 3) {
+        keyStatements.slice(0, 5).forEach((ks, i) => {
+          const words = ks.text.split(/\s+/).filter(w => /^[A-Za-z]{5,}$/.test(w) && !STOP_WORDS.has(w.toLowerCase()));
+          if (!words.length) return;
+          const kw = words[0];
+          const front = `Fill in the blank (p. ${ks.page}): ${ks.text.replace(new RegExp('\\b' + kw + '\\b'), '______')}`;
+          if (seenFronts.has(front)) return;
+          seenFronts.add(front);
+          newCards.push({
+            id: `kcard_${chapId}_${i}`,
+            chapterId: chapId,
+            subtopic: ks.subtopic,
+            front,
+            back: kw,
+            trick: `Full note (p. ${ks.page}): ${ks.text}`,
+            due: Date.now(),
+            stability: 1.0, difficulty: 4, reps: 0, lapses: 0, redZone: false
+          });
+        });
+      }
 
       state.cards.unshift(...newCards);
 
@@ -739,18 +842,24 @@
       return chapter;
     }
 
-    function inferSubtopicHeading(firstSentence, pageNum) {
-      const cleaned = firstSentence.replace(/[^\w\s\-]/g, '').trim();
-      const words = cleaned.split(/\s+/).slice(0, 5).join(' ');
-      return words.length > 4 ? words : `Section p. ${pageNum}`;
+    function inferSubtopicHeading(sentences, pageNum, fallbackTitle) {
+      const list = Array.isArray(sentences) ? sentences : [String(sentences || '')];
+      const best = list.find(s => !FILLER_SENTENCE_RE.test(s) && s.length > 12) || list[0] || '';
+      const stripped = best
+        .replace(/^(?:the\s+term\s+|in\s+this\s+section\s+|according\s+to\s+)/i, '')
+        .replace(/['"]/g, '')
+        .replace(/[^\w\s\-]/g, ' ')
+        .trim();
+      const words = stripped.split(/\s+/).filter(w => w.length > 1).slice(0, 5).join(' ');
+      return words.length > 4 ? capitalizeFirst(words) : (fallbackTitle ? `${fallbackTitle} (p. ${pageNum})` : `Section p. ${pageNum}`);
     }
 
     function detectSubject(text) {
       const t = text.toLowerCase();
-      if (/(mole|atom|bond|acid|reaction|vsepr|orbital|chemistry|valence)/.test(t)) return 'Chemistry';
-      if (/(force|velocity|vector|newton|projectile|energy|ohm|physics|acceleration)/.test(t)) return 'Physics';
-      if (/(matrix|integral|derivative|conic|parabola|theorem|equation|math)/.test(t)) return 'Mathematics';
-      if (/(cell|dna|enzyme|mitosis|photosynthesis|biology|nerve)/.test(t)) return 'Biology';
+      if (/\b(hydrocarbon|alkane|alkene|alkyne|benzene|isomer|lpg|cng|petroleum|organic|polymer|mole|atom|bond|acid|base|reaction|vsepr|orbital|chemistry|valence|carbon|hydrogen|methane|ethane|propane|butane|enthalpy|redox)\b/.test(t)) return 'Chemistry';
+      if (/\b(force|velocity|vector|newton|projectile|energy|ohm|physics|acceleration|momentum|kinetic|potential|thermodynamics|optics|wave|electric|magnetic|current|voltage)\b/.test(t)) return 'Physics';
+      if (/\b(matrix|matrices|integral|derivative|conic|parabola|ellipse|hyperbola|theorem|equation|math|calculus|trigonometry|probability|algebra|logarithm)\b/.test(t)) return 'Mathematics';
+      if (/\b(cell|dna|rna|enzyme|mitosis|meiosis|photosynthesis|biology|nerve|tissue|organ|gene|protein|respiration|xylem|phloem)\b/.test(t)) return 'Biology';
       return 'General';
     }
 
@@ -765,45 +874,101 @@
       else if (/(conic|parabola|ellipse|hyperbola|cone)/.test(t)) { state.activeEngine = 'math'; }
     }
 
+    function makePlausibleDefDistractors(correctDef, allDefs, kind) {
+      const pool = allDefs.map(d => d.def).filter(x => x && x.toLowerCase() !== correctDef.toLowerCase());
+      const out = [];
+      pool.forEach(p => { if (out.length < 3 && !out.includes(p)) out.push(p); });
+
+      if (kind === 'abbr' || /\b(gas|fuel|petroleum|natural|liquefied|liquified|compressed)\b/i.test(correctDef)) {
+        const swaps = [
+          /\bliqu[ie]fied\b/i.test(correctDef)
+            ? correctDef.replace(/\bliqu[ie]fied\b/i, 'Compressed')
+            : correctDef.replace(/\bcompressed\b/i, 'Liquefied'),
+          /\bpetroleum\b/i.test(correctDef)
+            ? correctDef.replace(/\bpetroleum\b/i, 'Natural')
+            : correctDef.replace(/\bnatural\b/i, 'Petroleum'),
+          correctDef.replace(/\bgas\b/i, 'Liquid fuel'),
+          'Synthetic coal-derived gas'
+        ].map(x => capitalizeFirst(x));
+        swaps.forEach(sw => {
+          if (out.length < 3 && sw.toLowerCase() !== correctDef.toLowerCase() && !out.includes(sw)) out.push(sw);
+        });
+      }
+
+      const genericFallbacks = [
+        'A mixture of inorganic salts and water',
+        'A synthetic polymer formed by condensation',
+        'An aromatic ring compound containing nitrogen',
+        'A non-combustible noble gas mixture'
+      ];
+      genericFallbacks.forEach(fb => {
+        if (out.length < 3 && fb.toLowerCase() !== correctDef.toLowerCase() && !out.includes(fb)) out.push(fb);
+      });
+      return out.slice(0, 3);
+    }
+
     function buildQuestionsFromAnalysis(definitions, formulas, statements, chunks) {
       const qs = [];
-      const distractorPool = [
-        ...definitions.map(d => d.def),
-        ...statements.map(s => s.text)
-      ];
+      const seenPrompts = new Set();
 
+      // Build clean chapter vocabulary for cloze distractors
+      const vocab = [...new Set(
+        statements.flatMap(st => st.text.split(/[^A-Za-z0-9\-]+/))
+          .filter(w => w.length >= 4 && /^[A-Za-z][A-Za-z\-]+$/.test(w) && !STOP_WORDS.has(w.toLowerCase()))
+      )];
+
+      // 1. Definition & Abbreviation MCQs (Level 1 Recall)
       definitions.forEach((d, idx) => {
-        const others = distractorPool.filter(x => x !== d.def).slice(0, 3);
-        while (others.length < 3) others.push('None of the definitions in this section match.');
-        const opts = [d.def, ...others];
-        const shuffled = shuffleWithAnswer(opts, 0);
+        const prompt = d.kind === 'abbr'
+          ? `According to your notes (p. ${d.page}), what does **${d.term}** stand for?`
+          : `According to your notes (p. ${d.page}), what best describes **${d.term}**?`;
+        if (seenPrompts.has(prompt)) return;
+        seenPrompts.add(prompt);
+
+        const distractors = makePlausibleDefDistractors(d.def, definitions, d.kind);
+        const shuffled = shuffleWithAnswer([d.def, ...distractors], 0);
         qs.push({
           id: `q_def_${Date.now()}_${idx}`, level: 1, type: 'mcq', subtopic: d.subtopic,
-          q: `According to your notes (p. ${d.page}), what best describes **${d.term}**?`,
+          q: prompt,
           options: shuffled.options, correct: shuffled.correctIndex,
-          hint: `Check the definition of ${d.term} on page ${d.page}.`,
+          hint: `Review ${d.term} on page ${d.page}.`,
           exp: d.full, trick: `Keyword link: "${d.term}" (p. ${d.page})`, citation: `p. ${d.page}`
         });
       });
 
+      // 2. Key-Concept Cloze MCQs (distributed across Level 1, 2, 3, 4)
       statements.forEach((s, idx) => {
-        const words = s.text.split(/\s+/);
-        if (words.length < 6) return;
-        const targetWord = words.find(w => w.length > 5 && /^[A-Za-z]+$/.test(w)) || words[Math.floor(words.length / 2)];
-        const cloze = s.text.replace(targetWord, '______');
-        const otherWords = statements.flatMap(st => st.text.split(/\s+/)).filter(w => w.length > 4 && /^[A-Za-z]+$/.test(w) && w.toLowerCase() !== targetWord.toLowerCase());
-        const uniqueOthers = [...new Set(otherWords)].slice(0, 3);
-        while (uniqueOthers.length < 3) uniqueOthers.push('None');
+        const candidates = s.text.split(/\s+/)
+          .map(w => w.replace(/[^A-Za-z0-9\-]/g, ''))
+          .filter(w => w.length >= 5 && /^[A-Za-z]+$/.test(w) && !STOP_WORDS.has(w.toLowerCase()));
+        if (candidates.length === 0) return;
+
+        // Pick longest domain-specific word
+        const targetWord = candidates.sort((a, b) => b.length - a.length)[0];
+        const cloze = s.text.replace(new RegExp('\\b' + targetWord + '\\b'), '______');
+        if (cloze === s.text) return;
+
+        const pool = [...vocab, ...SCI_DISTRACTOR_WORDS].filter(w => w.toLowerCase() !== targetWord.toLowerCase());
+        const uniqueOthers = [];
+        for (const w of pool) {
+          const cleanW = targetWord[0] === targetWord[0].toUpperCase() ? capitalizeFirst(w) : w.toLowerCase();
+          if (!uniqueOthers.some(u => u.toLowerCase() === cleanW.toLowerCase())) uniqueOthers.push(cleanW);
+          if (uniqueOthers.length >= 3) break;
+        }
+        if (uniqueOthers.length < 3) return;
+
         const shuffled = shuffleWithAnswer([targetWord, ...uniqueOthers], 0);
+        const lvl = qs.filter(q => q.level === 1).length < 3 ? 1 : (idx % 3 === 0 ? 2 : (idx % 3 === 1 ? 3 : 4));
         qs.push({
-          id: `q_st_${Date.now()}_${idx}`, level: idx % 2 === 0 ? 2 : 4, type: 'mcq', subtopic: s.subtopic,
+          id: `q_st_${Date.now()}_${idx}`, level: lvl, type: 'mcq', subtopic: s.subtopic,
           q: `Complete this statement from your notes (p. ${s.page}): "${cloze}"`,
           options: shuffled.options, correct: shuffled.correctIndex,
-          hint: `Review ${s.subtopic} on page ${s.page}.`,
+          hint: `Check ${s.subtopic} on page ${s.page}.`,
           exp: s.text, trick: `Exact note recall (p. ${s.page})`, citation: `p. ${s.page}`
         });
       });
 
+      // 3. Numerical / Formula Application (Level 3)
       formulas.forEach((f, idx) => {
         const nums = f.text.match(/\b\d+(?:\.\d+)?\b/g);
         if (nums && nums.length > 0) {
@@ -819,7 +984,8 @@
         }
       });
 
-      qs.slice(0, 6).forEach((q, idx) => {
+      // 4. Ensure Boss Fight (Level 5) always has mixed questions
+      qs.slice(0, 8).forEach((q, idx) => {
         qs.push({ ...q, id: `q_boss_${Date.now()}_${idx}`, level: 5 });
       });
 
@@ -1534,7 +1700,7 @@
       }
     }
 
-    // ===================== 9. FSRS FLASHCARDS =====================
+    // ===================== 9. SMART REVIEW FLASHCARDS =====================
     let cardFilter = 'all', cardIdx = 0, cardFlipped = false;
     function renderFlashcards(container) {
       const list = cardFilter === 'due' ? state.cards.filter(c => c.due <= Date.now()) : (cardFilter === 'weak' ? state.cards.filter(c => c.redZone) : state.cards);
@@ -1546,7 +1712,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 class="text-[18px] font-medium text-pri">Spaced-repetition deck</h2>
-              <p class="text-[12px] text-mut mt-0.5">FSRS scheduling from your definitions, formulas, and missed questions</p>
+              <p class="text-[12px] text-mut mt-0.5">Smart Review scheduling from your definitions, formulas, and missed questions</p>
             </div>
             <div class="inline-flex p-1 rounded-lg surface-raised border border-hair gap-1 text-[12px]">
               <button onclick="cardFilter='all';cardIdx=0;renderStudyStage()" class="h-7 px-2.5 rounded-md font-medium ${cardFilter==='all'?'surface-card text-pri':'text-sec'}">All (${state.cards.length})</button>
@@ -1743,7 +1909,8 @@
         const isDark = state.theme === 'dark';
         const gridColor = isDark ? 'rgba(237,237,237,0.07)' : 'rgba(28,25,23,0.08)';
         const tickColor = isDark ? '#78787F' : '#78716C';
-        new Chart(ctx, {
+        if (window._progressChart) { window._progressChart.destroy(); }
+        window._progressChart = new Chart(ctx, {
           type: 'line',
           data: {
             labels: state.attempts.slice().reverse().map(a => a.date),
@@ -1801,7 +1968,7 @@
         const targetChap = sortedChaps[i % sortedChaps.length];
         const remainingDays = days - i;
         const tasks = [];
-        tasks.push(i === 0 ? `Clear ${dueCount} due FSRS flashcards` : `Clear daily FSRS review queue`);
+        tasks.push(i === 0 ? `Clear ${dueCount} due Smart Review cards` : `Clear daily Smart Review queue`);
         if (remainingDays <= 10) {
           tasks.push(`${targetChap.title}: Level 5 Boss Fight and cheat-sheet review`);
         } else {
@@ -1922,14 +2089,32 @@
 
     function searchChapterChunks(chap, query) {
       if (!chap || !chap.notes) return [];
-      const terms = query.toLowerCase().split(/\W+/).filter(w => w.length > 3 && !['give','write','make','mark','marks','answers','answer','cheat','sheet','explain','what','with'].includes(w));
+      const qStop = new Set(['what','which','where','when','give','write','make','mark','marks','answers','answer','cheat','sheet','explain','tell','about','with','from','that','this','define','mean','means','does','stand']);
+      const terms = query.toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 2 && !qStop.has(w));
       if (terms.length === 0) return chap.notes.slice(0, 3);
       const scored = chap.notes.map(n => {
         const hay = (n.heading + ' ' + n.fullText).toLowerCase();
         const hits = terms.reduce((acc, t) => acc + (hay.includes(t) ? 1 : 0), 0);
-        return { n, hits };
+        return { n, hits, terms };
       }).filter(x => x.hits > 0).sort((a, b) => b.hits - a.hits);
       return scored.length ? scored.slice(0, 3).map(x => x.n) : [];
+    }
+
+    function findMatchingSentences(chap, query) {
+      if (!chap || !chap.notes) return [];
+      const qStop = new Set(['what','which','where','when','give','write','make','mark','marks','answers','answer','cheat','sheet','explain','tell','about','with','from','that','this','define','mean','means','does','stand']);
+      const terms = query.toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 2 && !qStop.has(w));
+      if (terms.length === 0) return [];
+      const hits = [];
+      chap.notes.forEach(n => {
+        const sents = n.sentences && n.sentences.length ? n.sentences : n.fullText.split(/(?<=[.!?])\s+/);
+        sents.forEach(sent => {
+          const low = sent.toLowerCase();
+          const score = terms.reduce((acc, t) => acc + (low.includes(t) ? 1 : 0), 0);
+          if (score > 0) hits.push({ sent, page: n.page, heading: n.heading, score });
+        });
+      });
+      return hits.sort((a, b) => b.score - a.score).slice(0, 3);
     }
 
     function handlePromptSubmit() {
@@ -1973,30 +2158,37 @@
         return;
       }
 
+      if (lower.includes('quiz me') || lower === 'quiz' || lower.includes('start quiz')) {
+        state.chatMessages.push({ role: 'tutor', text: `Opened the **Quiz Arena** for **${chap.title}** (${(chap.questions || []).length} questions ready).`, citation: chap.title });
+        saveState(); setMainView('study'); setStudyTab('quiz');
+        return;
+      }
+
       const matched = searchChapterChunks(chap, text);
-      if (lower.includes('5 mark') || lower.includes('3 mark') || lower.includes('cheat sheet') || lower.includes('answer')) {
-        const marks = lower.includes('5 mark') ? '5 Marks' : (lower.includes('3 mark') ? '3 Marks' : 'Cheat Sheet');
-        if (matched.length === 0) {
-          state.chatMessages.push({ role: 'tutor', text: `**Not in your notes.** No matching points were found for "${text}" in **${chap.title}**.`, citation: 'Grounded check' });
-          saveState(); setMainView('study');
-          return;
-        }
-        const points = matched.map(m => `${m.heading} (p. ${m.page}): ${m.body}`);
-        const pages = matched.map(m => `p. ${m.page}`).join(', ');
+      if (lower.includes('5 mark') || lower.includes('3 mark') || lower.includes('2 mark') || lower.includes('cheat sheet') || lower.includes('summarize') || lower.includes('summary') || lower.includes('answer')) {
+        const marks = lower.includes('5 mark') ? '5 Marks' : (lower.includes('3 mark') ? '3 Marks' : (lower.includes('2 mark') ? '2 Marks' : 'Cheat Sheet'));
+        const useChunks = matched.length ? matched : chap.notes.slice(0, 3);
+        const points = useChunks.map(m => `${m.heading} (p. ${m.page}): ${m.body}`);
+        const pages = [...new Set(useChunks.map(m => `p. ${m.page}`))].join(', ');
         chap.tutorAnswers.unshift({
           id: 'ta_' + Date.now(), prompt: text, marks, citation: `${pages} · ${chap.title}`,
           points,
           trick: chap.formulas && chap.formulas[0] ? `Key formula: ${chap.formulas[0].text}` : `Cited directly from ${pages} of your notes.`
         });
-        state.chatMessages.push({ role: 'tutor', text: `Created a structured **${marks}** answer in Tutor Answers using ${pages} of your notes.`, citation: pages });
+        state.chatMessages.push({ role: 'tutor', text: `Created a structured **${marks}** answer in **Tutor answers** using ${pages} of your notes.`, citation: pages });
         saveState(); setMainView('study'); setStudyTab('tutorAnswers');
         return;
       }
 
-      if (matched.length > 0) {
+      const sentHits = findMatchingSentences(chap, text);
+      if (sentHits.length > 0) {
+        const reply = sentHits.map(h => `${h.sent} *(p. ${h.page})*`).join(' ');
+        const pages = [...new Set(sentHits.map(h => `p. ${h.page}`))].join(', ');
+        state.chatMessages.push({ role: 'tutor', text: reply, citation: pages });
+      } else if (matched.length > 0) {
         state.chatMessages.push({ role: 'tutor', text: `From **${matched[0].heading}** (p. ${matched[0].page}): ${matched[0].body}`, citation: `p. ${matched[0].page}` });
       } else {
-        state.chatMessages.push({ role: 'tutor', text: `**Not in your notes.** "${text}" was not found in **${chap.title}**. Upload the relevant pages or ask about an indexed heading.`, citation: 'Grounded check' });
+        state.chatMessages.push({ role: 'tutor', text: `**Not in your notes.** "${text}" was not found in **${chap.title}**. Upload the relevant pages or ask about a term in your Study Sheet.`, citation: 'Grounded check' });
       }
       saveState(); setMainView('study');
     }
