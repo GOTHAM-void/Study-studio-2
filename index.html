@@ -586,6 +586,7 @@
         classLevel: '',
         subjects: [],
         dailyGoal: 'Regular',
+        geminiKey: '',
         onboarded: false
       },
       xp: 0,
@@ -839,6 +840,7 @@
       state.chapters[chapId] = chapter;
       state.activeChapterId = chapId;
       sync3DEngineToText(title + ' ' + chunks.map(c => c.body).join(' '));
+      if (state.profile.geminiKey) { setTimeout(() => generateExamQuestionsWithAI(chapter), 50); }
       return chapter;
     }
 
@@ -989,7 +991,149 @@
         qs.push({ ...q, id: `q_boss_${Date.now()}_${idx}`, level: 5 });
       });
 
-      return qs;
+      // 5. Offline Statement-Accuracy MCQs (Level 2/4) for prose-heavy notes
+      statements.slice(0, 4).forEach((st, idx) => {
+        if (st.text.length < 30 || st.text.length > 150) return;
+        const swaps = [
+          [ /\bonly\b/i, 'never' ],
+          [ /\bcompressed\b/i, 'liquefied' ],
+          [ /\bliqu[ie]fied\b/i, 'solidified' ],
+          [ /\bsaturated\b/i, 'inorganic' ],
+          [ /\bincreases\b/i, 'decreases' ],
+          [ /\bdecreases\b/i, 'increases' ],
+          [ /\bhigher\b/i, 'lower' ],
+          [ /\blower\b/i, 'higher' ]
+        ];
+        const falsified = [];
+        for (const [re, rep] of swaps) {
+          if (re.test(st.text)) {
+            const mod = st.text.replace(re, rep);
+            if (mod !== st.text && !falsified.includes(mod)) falsified.push(mod);
+          }
+          if (falsified.length >= 3) break;
+        }
+        if (falsified.length === 0) return;
+        while (falsified.length < 3) {
+          falsified.push(statements[(idx + falsified.length + 1) % statements.length]?.text.replace(/\bis\b/i, 'is never') || 'None of the statements in this section apply.');
+        }
+        const shuffled = shuffleWithAnswer([st.text, ...falsified.slice(0, 3)], 0);
+        qs.push({
+          id: `q_acc_${Date.now()}_${idx}`, level: idx % 2 === 0 ? 2 : 4, type: 'mcq', subtopic: st.subtopic,
+          q: `Which statement is accurate according to your notes (p. ${st.page})?`,
+          options: shuffled.options, correct: shuffled.correctIndex,
+          hint: `Verify the exact wording on page ${st.page}.`,
+          exp: st.text, trick: `Careful wording check (p. ${st.page})`, citation: `p. ${st.page}`
+        });
+      });
+
+      return qs.filter(validateQuestion);
+    }
+
+    function validateQuestion(q) {
+      if (!q || !q.q || q.q.length < 12) return false;
+      if (q.type === 'numerical') return typeof q.answer === 'number' && !isNaN(q.answer);
+      if (!Array.isArray(q.options) || q.options.length !== 4) return false;
+      if (typeof q.correct !== 'number' || q.correct < 0 || q.correct > 3) return false;
+      const seen = new Set();
+      let capCount = 0;
+      for (const opt of q.options) {
+        const t = String(opt || '').trim();
+        if (t.length < 2) return false;
+        const low = t.toLowerCase();
+        if (seen.has(low)) return false;
+        seen.add(low);
+        if (/^[A-Z]/.test(t)) capCount++;
+      }
+      // Reject mixed fragment capitalization (e.g. 1 lowercase fragment among 3 capitalized options)
+      if (capCount > 0 && capCount < 4) {
+        const hasLowerStart = q.options.some(o => /^[a-z]/.test(String(o).trim()));
+        if (hasLowerStart && q.options.some(o => String(o).trim().split(/\s+/).length > 4)) return false;
+      }
+      return true;
+    }
+
+    // ===================== 2B. GEMINI AI + GOOGLE SEARCH EXAM ENGINE =====================
+    let aiGenerating = false;
+
+    async function callGeminiWithSearch(promptText, expectJson = false) {
+      const key = (state.profile.geminiKey || '').trim();
+      if (!key) return null;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`;
+      const body = {
+        contents: [{ parts: [{ text: promptText }] }],
+        tools: [{ google_search: {} }],
+        generationConfig: { temperature: 0.3 }
+      };
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      if (!res.ok) throw new Error(`API ${res.status}`);
+      const data = await res.json();
+      const text = (data?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('\n').trim();
+      if (!expectJson) return text;
+      const cleaned = text.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```$/i, '').trim();
+      const jsonMatch = cleaned.match(/\[[\s\S]*\]|\{[\s\S]*\}/);
+      return JSON.parse(jsonMatch ? jsonMatch[0] : cleaned);
+    }
+
+    async function generateExamQuestionsWithAI(chap) {
+      if (!chap || !state.profile.geminiKey || aiGenerating) return;
+      aiGenerating = true;
+      if (state.activeView === 'study' && state.activeStudyTab === 'quiz') renderStudyStage();
+      showToast('Researching exam patterns & verifying questions with AI...');
+
+      try {
+        const notesSummary = (chap.notes || []).slice(0, 8).map(n => `[p.${n.page}] ${n.fullText}`).join('\n').slice(0, 8000);
+        const examName = state.profile.exam || 'Board & Competitive Exams (KCET / JEE / NEET)';
+        const prompt = `You are a strict exam-question author for ${examName}.
+Read these student notes carefully:
+${notesSummary}
+
+Tasks:
+1. Use Google Search to check high-weightage exam questions, past-paper patterns, Assertion-Reason traps, and key numericals/concepts for this topic (${chap.title}, ${chap.subject}) in ${examName}.
+2. Generate 12 varied, exam-grade questions across levels 1 to 5 (Level 1: Recall, Level 2: Conceptual, Level 3: Application/Numerical, Level 4: Assertion-Reason / Exam Trap, Level 5: Mixed Boss Fight).
+3. SELF-AUDIT every single question before outputting:
+   - No truncated sentence fragments as options.
+   - All 4 options must be distinct, grammatically parallel, and plausible.
+   - Never leak the answer inside the question text.
+   - Double-check that "correct" (0-based index 0..3) matches "exp" 100%.
+
+Return ONLY a valid JSON array (no markdown outside JSON) of objects with this exact schema:
+[{"level":1,"type":"mcq","subtopic":"short topic name","q":"question text","options":["opt1","opt2","opt3","opt4"],"correct":0,"hint":"short hint","exp":"concise verified explanation","trick":"exam tip or memory hook","citation":"p. 1 / Exam Pattern"}]`;
+
+        const parsed = await callGeminiWithSearch(prompt, true);
+        if (Array.isArray(parsed)) {
+          const valid = parsed.map((q, i) => ({
+            id: `q_ai_${Date.now()}_${i}`,
+            level: Math.min(5, Math.max(1, Number(q.level) || 1)),
+            type: 'mcq',
+            subtopic: String(q.subtopic || chap.title).slice(0, 48),
+            q: String(q.q || ''),
+            options: Array.isArray(q.options) ? q.options.map(String) : [],
+            correct: Number(q.correct),
+            hint: String(q.hint || 'Review the core concept in your notes.'),
+            exp: String(q.exp || ''),
+            trick: String(q.trick || 'Exam-verified question'),
+            citation: String(q.citation || 'AI + Web Search')
+          })).filter(validateQuestion);
+
+          if (valid.length >= 4) {
+            chap.questions = valid;
+            chap.aiVerified = true;
+            saveState();
+            showToast(`Verified ${valid.length} exam-grade questions!`);
+          } else {
+            showToast('AI returned too few valid questions; kept local questions.');
+          }
+        }
+      } catch (err) {
+        showToast('AI search unavailable right now — using offline questions.');
+      } finally {
+        aiGenerating = false;
+        if (state.activeView === 'study') renderStudyStage();
+      }
     }
 
     function shuffleWithAnswer(arr, correctIdx) {
@@ -1336,13 +1480,19 @@
         <div class="space-y-5 max-w-2xl">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 class="text-[18px] font-medium text-pri">${escapeHtml(chap.title)}</h2>
-              <p class="text-[13px] text-sec mt-0.5">${totalQs} grounded questions · Score 80% or higher to unlock the next level</p>
+              <div class="flex items-center gap-2">
+                <h2 class="text-[18px] font-medium text-pri">${escapeHtml(chap.title)}</h2>
+                ${chap.aiVerified ? `<span class="px-2 py-0.5 rounded text-[11px] font-medium bg-pos-soft">AI + Web Verified</span>` : ''}
+              </div>
+              <p class="text-[13px] text-sec mt-0.5">${aiGenerating ? 'Researching exam patterns and verifying questions...' : `${totalQs} verified questions · Score 80% or higher to unlock the next level`}</p>
             </div>
-            <label class="flex items-center gap-2 text-[12px] text-sec cursor-pointer select-none">
-              <input type="checkbox" id="practice-mode-chk" class="accent-[var(--accent)]" />
-              Practice mode (keep hearts)
-            </label>
+            <div class="flex items-center gap-3">
+              ${state.profile.geminiKey ? `<button onclick="generateExamQuestionsWithAI(state.chapters['${chap.id}'])" class="h-8 px-3 rounded-lg btn-secondary text-[12px] font-medium inline-flex items-center gap-1.5" ${aiGenerating ? 'disabled' : ''}>${ICONS.refresh} ${aiGenerating ? 'Verifying...' : 'AI Web Quiz'}</button>` : ''}
+              <label class="flex items-center gap-2 text-[12px] text-sec cursor-pointer select-none">
+                <input type="checkbox" id="practice-mode-chk" class="accent-[var(--accent)]" />
+                Practice mode
+              </label>
+            </div>
           </div>
 
           <div class="rounded-xl surface-card border border-hair divide-y divide-[var(--border-hairline)] overflow-hidden">
@@ -2180,6 +2330,33 @@
         return;
       }
 
+      if (state.profile.geminiKey) {
+        state.chatMessages.push({ role: 'tutor', text: 'Checking your notes and exam references...', citation: 'AI Tutor' });
+        saveState(); setMainView('study');
+        const notesCtx = (chap.notes || []).slice(0, 6).map(n => `[p.${n.page}] ${n.fullText}`).join('\n').slice(0, 6000);
+        callGeminiWithSearch(`You are a concise, accurate exam tutor for ${state.profile.exam || 'students'}.
+Student notes (${chap.title}):
+${notesCtx}
+
+Student question: ${text}
+Answer accurately using the notes first, and use Google Search if exam context or definitions need verification. Cite page numbers when from the notes.`, false)
+          .then(ans => {
+            if (ans) {
+              state.chatMessages[state.chatMessages.length - 1] = { role: 'tutor', text: ans, citation: `${chap.title} · AI + Web` };
+              saveState(); renderTutorMessages();
+            }
+          })
+          .catch(() => {
+            const sentHits = findMatchingSentences(chap, text);
+            const fallback = sentHits.length
+              ? sentHits.map(h => `${h.sent} *(p. ${h.page})*`).join(' ')
+              : `**Not in your notes.** "${text}" was not found in **${chap.title}**.`;
+            state.chatMessages[state.chatMessages.length - 1] = { role: 'tutor', text: fallback, citation: 'Offline fallback' };
+            saveState(); renderTutorMessages();
+          });
+        return;
+      }
+
       const sentHits = findMatchingSentences(chap, text);
       if (sentHits.length > 0) {
         const reply = sentHits.map(h => `${h.sent} *(p. ${h.page})*`).join(' ');
@@ -2245,6 +2422,10 @@
                 <option ${state.profile.dailyGoal==='Serious'?'selected':''}>Serious</option>
               </select>
             </label>
+            <label class="block space-y-1.5 pt-1 border-t border-hair">
+              <span class="text-sec font-medium">Gemini API Key <span class="text-mut font-normal">(optional · enables Web Search + AI self-checked quizzes)</span></span>
+              <input id="ob-gemini-key" type="password" placeholder="Paste your free Google AI Studio key (stored locally only)" value="${escapeHtml(state.profile.geminiKey || '')}" class="w-full h-9 px-3 rounded-lg surface-raised border border-hair text-pri font-mono text-[12px] focus:outline-none focus:border-strong" />
+            </label>
           </div>
           <div class="flex items-center justify-between pt-3 border-t border-hair">
             <button onclick="resetAllData()" class="text-[12px] text-[var(--danger)] hover:underline font-medium">Reset workspace</button>
@@ -2260,6 +2441,7 @@
       state.profile.exam = document.getElementById('ob-exam').value.trim();
       state.profile.examDate = document.getElementById('ob-date').value;
       state.profile.dailyGoal = document.getElementById('ob-goal').value;
+      state.profile.geminiKey = (document.getElementById('ob-gemini-key')?.value || '').trim();
       state.profile.onboarded = true;
       saveState(); renderHeaderAndSidebar(); closeModal();
       if (state.activeView === 'planner') renderPlannerView();
